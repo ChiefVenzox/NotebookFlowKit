@@ -10,6 +10,8 @@ final class NotebookFlowKitTests: XCTestCase {
         XCTAssertEqual(flow.screens[0].type, .text)
         XCTAssertEqual(flow.screens[1].type, .choice)
         XCTAssertEqual(flow.screens[1].options, ["Focus", "Fitness", "Learning"])
+        XCTAssertEqual(flow.screens[1].next, "name")
+        XCTAssertEqual(flow.screens[1].routes, [:])
         XCTAssertEqual(flow.screens[2].type, .input)
         XCTAssertEqual(flow.screens[3].type, .completion)
     }
@@ -47,9 +49,13 @@ final class NotebookFlowKitTests: XCTestCase {
         let manager = FlowStateManager(flow: flow)
 
         XCTAssertEqual(manager.currentScreen?.id, "welcome")
+        XCTAssertEqual(manager.currentStepIndex, 1)
+        XCTAssertEqual(manager.totalScreens, 4)
+        XCTAssertEqual(manager.progressFraction, 0.25, accuracy: 0.001)
 
         XCTAssertEqual(manager.advance(), .advanced(to: flow.screens[1]))
         XCTAssertEqual(manager.currentScreen?.id, "goal")
+        XCTAssertEqual(manager.progressFraction, 0.5, accuracy: 0.001)
         XCTAssertEqual(manager.advance(), .blocked)
 
         manager.selectChoice("Learning", for: "goal")
@@ -67,6 +73,57 @@ final class NotebookFlowKitTests: XCTestCase {
         XCTAssertEqual(result.flowName, "StarterFlow")
         XCTAssertEqual(result.answers["goal"], .choice("Learning"))
         XCTAssertEqual(result.answers["name"], .text("Ayla"))
+        XCTAssertEqual(result.choice("goal"), "Learning")
+        XCTAssertEqual(result.text("name"), "Ayla")
+        XCTAssertEqual(result.choices("goal"), [])
+    }
+
+    @MainActor
+    func testConditionalNavigationUsesSelectedChoiceRoute() throws {
+        let flow = try NotebookFlowLoader().decode(Self.conditionalFlowData)
+        let manager = FlowStateManager(flow: flow)
+
+        XCTAssertEqual(flow.screens[1].routes["Fitness"], "fitness")
+        XCTAssertEqual(flow.screens[1].next, "learning")
+
+        XCTAssertEqual(manager.advance(), .advanced(to: flow.screens[1]))
+        manager.selectChoice("Fitness", for: "goal")
+
+        let event = manager.advance()
+        guard case .advanced(let screen) = event else {
+            return XCTFail("Expected conditional route to advance.")
+        }
+
+        XCTAssertEqual(screen.id, "fitness")
+    }
+
+    func testValidationRejectsMissingConditionalRouteTarget() throws {
+        let json = """
+        {
+          "name": "BrokenRoutes",
+          "screens": [
+            {
+              "id": "goal",
+              "type": "choice",
+              "title": "Pick one",
+              "options": ["Focus"],
+              "next": {
+                "Focus": "missing",
+                "default": "done"
+              }
+            },
+            {
+              "id": "done",
+              "type": "completion",
+              "title": "Done"
+            }
+          ]
+        }
+        """
+
+        XCTAssertThrowsError(try NotebookFlowLoader().decode(Data(json.utf8))) { error in
+            XCTAssertEqual(error as? NotebookFlowError, .missingNextScreen(from: "goal", next: "missing"))
+        }
     }
 
     func testValidationRejectsMissingNextScreen() throws {
@@ -119,6 +176,49 @@ final class NotebookFlowKitTests: XCTestCase {
               "type": "completion",
               "title": "You're ready",
               "subtitle": "Your setup is complete"
+            }
+          ]
+        }
+        """.utf8
+    )
+
+    private static let conditionalFlowData = Data(
+        """
+        {
+          "name": "ConditionalFlow",
+          "screens": [
+            {
+              "id": "welcome",
+              "type": "text",
+              "title": "Welcome",
+              "next": "goal"
+            },
+            {
+              "id": "goal",
+              "type": "choice",
+              "title": "What is your goal?",
+              "options": ["Fitness", "Learning"],
+              "next": {
+                "Fitness": "fitness",
+                "default": "learning"
+              }
+            },
+            {
+              "id": "fitness",
+              "type": "text",
+              "title": "Fitness setup",
+              "next": "done"
+            },
+            {
+              "id": "learning",
+              "type": "text",
+              "title": "Learning setup",
+              "next": "done"
+            },
+            {
+              "id": "done",
+              "type": "completion",
+              "title": "Done"
             }
           ]
         }

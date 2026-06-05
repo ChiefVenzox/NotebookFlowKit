@@ -1,0 +1,50 @@
+{
+  "name": "ConditionalFlow",
+  "screens": [
+    {
+      "id": "welcome",
+      "type": "text",
+      "title": "Welcome",
+      "subtitle": "Let's personalize your path",
+      "next": "goal"
+    },
+    {
+      "id": "goal",
+      "type": "choice",
+      "title": "What is your goal?",
+      "options": ["Focus", "Fitness", "Learning"],
+      "next": {
+        "Fitness": "fitness_setup",
+        "Learning": "learning_setup",
+        "default": "focus_setup"
+      }
+    },
+    {
+      "id": "focus_setup",
+      "type": "text",
+      "title": "Focus setup",
+      "subtitle": "We'll keep distractions low.",
+      "next": "done"
+    },
+    {
+      "id": "fitness_setup",
+      "type": "text",
+      "title": "Fitness setup",
+      "subtitle": "We'll tune your plan for movement.",
+      "next": "done"
+    },
+    {
+      "id": "learning_setup",
+      "type": "text",
+      "title": "Learning setup",
+      "subtitle": "We'll prioritize study sessions.",
+      "next": "done"
+    },
+    {
+      "id": "done",
+      "type": "completion",
+      "title": "You're ready",
+      "subtitle": "Your setup is complete"
+    }
+  ]
+}

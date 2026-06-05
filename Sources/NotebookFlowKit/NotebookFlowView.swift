@@ -4,6 +4,7 @@ public struct NotebookFlowView: View {
     @StateObject private var manager: FlowStateManager
 
     private let theme: NotebookFlowTheme
+    private let showsProgress: Bool
     private let loadError: Error?
     private let onComplete: (FlowResult) -> Void
 
@@ -11,6 +12,7 @@ public struct NotebookFlowView: View {
         fileName: String,
         bundle: Bundle = .main,
         theme: NotebookFlowTheme = .basic,
+        showsProgress: Bool = true,
         onComplete: @escaping (FlowResult) -> Void
     ) {
         let loadResult = Result {
@@ -27,16 +29,19 @@ public struct NotebookFlowView: View {
         }
 
         self.theme = theme
+        self.showsProgress = showsProgress
         self.onComplete = onComplete
     }
 
     public init(
         flow: NotebookFlow,
         theme: NotebookFlowTheme = .basic,
+        showsProgress: Bool = true,
         onComplete: @escaping (FlowResult) -> Void
     ) {
         _manager = StateObject(wrappedValue: FlowStateManager(flow: flow))
         self.theme = theme
+        self.showsProgress = showsProgress
         self.loadError = nil
         self.onComplete = onComplete
     }
@@ -57,6 +62,10 @@ public struct NotebookFlowView: View {
     @ViewBuilder
     private func flowContent(for screen: FlowScreen) -> some View {
         VStack(alignment: .leading, spacing: theme.spacing) {
+            if showsProgress {
+                progressHeader
+            }
+
             Spacer(minLength: 24)
 
             header(for: screen)
@@ -79,6 +88,20 @@ public struct NotebookFlowView: View {
         .padding(24)
         .frame(maxWidth: 560, maxHeight: .infinity, alignment: .leading)
         .frame(maxWidth: .infinity)
+    }
+
+    private var progressHeader: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ProgressView(value: manager.progressFraction)
+                .tint(theme.accentColor)
+
+            Text("\(manager.currentStepIndex) of \(manager.totalScreens)")
+                .font(.caption)
+                .foregroundStyle(theme.secondaryForegroundColor)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Flow progress")
+        .accessibilityValue("\(manager.currentStepIndex) of \(manager.totalScreens)")
     }
 
     private func header(for screen: FlowScreen) -> some View {

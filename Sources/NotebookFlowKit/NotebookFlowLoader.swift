@@ -73,6 +73,10 @@ public extension NotebookFlow {
             if let next = screen.next, !ids.contains(next) {
                 throw NotebookFlowError.missingNextScreen(from: screen.id, next: next)
             }
+
+            for next in screen.routes.values where !ids.contains(next) {
+                throw NotebookFlowError.missingNextScreen(from: screen.id, next: next)
+            }
         }
     }
 }

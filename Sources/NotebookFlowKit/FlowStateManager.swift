@@ -34,6 +34,24 @@ public final class FlowStateManager: ObservableObject {
         !history.isEmpty
     }
 
+    public var currentStepIndex: Int {
+        guard let currentScreen, let index = flow.screens.firstIndex(where: { $0.id == currentScreen.id }) else {
+            return 0
+        }
+        return index + 1
+    }
+
+    public var totalScreens: Int {
+        flow.screens.count
+    }
+
+    public var progressFraction: Double {
+        guard totalScreens > 0 else {
+            return 0
+        }
+        return Double(currentStepIndex) / Double(totalScreens)
+    }
+
     public var canAdvance: Bool {
         guard let currentScreen else {
             return false
@@ -126,7 +144,7 @@ public final class FlowStateManager: ObservableObject {
             return .blocked
         }
 
-        guard let nextID = screen.next else {
+        guard let nextID = screen.nextScreenID(for: answers[screen.id]) else {
             let result = completionResult()
             isCompleted = true
             return .completed(result)

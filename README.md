@@ -78,6 +78,38 @@ Supported screen types:
 
 Aliases such as `multi_choice`, `single_choice`, `text_input`, and `done` are also accepted.
 
+## Conditional Navigation
+
+Use a string `next` value for linear flows:
+
+```json
+{
+  "id": "goal",
+  "type": "choice",
+  "title": "What is your goal?",
+  "options": ["Focus", "Fitness", "Learning"],
+  "next": "name"
+}
+```
+
+Use an object `next` value for answer-based branching:
+
+```json
+{
+  "id": "goal",
+  "type": "choice",
+  "title": "What is your goal?",
+  "options": ["Focus", "Fitness", "Learning"],
+  "next": {
+    "Fitness": "fitness_setup",
+    "Learning": "learning_setup",
+    "default": "focus_setup"
+  }
+}
+```
+
+For single choice screens, the selected option is matched against the route keys. For multi-choice screens, the first selected option with a matching route wins. `default` is used when no route matches.
+
 ## SwiftUI Usage
 
 ```swift
@@ -113,16 +145,27 @@ NotebookFlowView(flow: flow) { result in
 Collected answers are returned as `[String: FlowAnswer]`, keyed by screen ID:
 
 ```swift
-switch result.answers["goal"] {
-case .choice(let value):
-    print(value)
-case .choices(let values):
-    print(values)
-case .text(let value):
-    print(value)
-case nil:
-    break
-}
+let goal = result.choice("goal")
+let name = result.text("name")
+let topics = result.choices("topics")
+```
+
+You can still inspect raw answers directly:
+
+```swift
+print(result.answers)
+```
+
+NotebookFlowKit shows a basic progress bar by default. Disable it if your app already has its own progress UI:
+
+```swift
+NotebookFlowView(
+    fileName: "starter_flow",
+    showsProgress: false,
+    onComplete: { result in
+        print(result.answers)
+    }
+)
 ```
 
 ## Python/Jupyter Helper
@@ -140,6 +183,21 @@ flow.completion("done", title="You're ready", subtitle="Your setup is complete")
 flow.export("starter_flow.json")
 ```
 
+Branching flows can pass a Python dictionary as `next`:
+
+```python
+flow.choice(
+    "goal",
+    title="What is your goal?",
+    options=["Focus", "Fitness", "Learning"],
+    next={
+        "Fitness": "fitness_setup",
+        "Learning": "learning_setup",
+        "default": "focus_setup",
+    },
+)
+```
+
 ## Validation
 
 `NotebookFlowLoader` validates JSON before rendering:
@@ -152,6 +210,7 @@ flow.export("starter_flow.json")
 ## Examples
 
 - `Examples/starter_flow.json`
+- `Examples/conditional_flow.json`
 - `Examples/DemoNotebookFlowView.swift`
 
 ## Tests

@@ -18,6 +18,7 @@ public struct FlowScreen: Codable, Equatable, Identifiable, Sendable {
     public let options: [String]
     public let placeholder: String?
     public let next: String?
+    public let routes: [String: String]
     public let required: Bool
 
     public init(
@@ -28,6 +29,7 @@ public struct FlowScreen: Codable, Equatable, Identifiable, Sendable {
         options: [String] = [],
         placeholder: String? = nil,
         next: String? = nil,
+        routes: [String: String] = [:],
         required: Bool? = nil
     ) {
         self.id = id
@@ -37,6 +39,7 @@ public struct FlowScreen: Codable, Equatable, Identifiable, Sendable {
         self.options = options
         self.placeholder = placeholder
         self.next = next
+        self.routes = routes
         self.required = required ?? type.defaultRequired
     }
 
@@ -61,7 +64,13 @@ public struct FlowScreen: Codable, Equatable, Identifiable, Sendable {
         subtitle = try container.decodeIfPresent(String.self, forKey: .subtitle)
         options = try container.decodeIfPresent([String].self, forKey: .options) ?? []
         placeholder = try container.decodeIfPresent(String.self, forKey: .placeholder)
-        next = try container.decodeIfPresent(String.self, forKey: .next)
+        if let routeMap = try? container.decodeIfPresent([String: String].self, forKey: .next) {
+            routes = routeMap.filter { $0.key != "default" }
+            next = routeMap["default"]
+        } else {
+            next = try container.decodeIfPresent(String.self, forKey: .next)
+            routes = [:]
+        }
         required = try container.decodeIfPresent(Bool.self, forKey: .required) ?? type.defaultRequired
     }
 
@@ -75,9 +84,34 @@ public struct FlowScreen: Codable, Equatable, Identifiable, Sendable {
             try container.encode(options, forKey: .options)
         }
         try container.encodeIfPresent(placeholder, forKey: .placeholder)
-        try container.encodeIfPresent(next, forKey: .next)
+        if routes.isEmpty {
+            try container.encodeIfPresent(next, forKey: .next)
+        } else {
+            var routeMap = routes
+            if let next {
+                routeMap["default"] = next
+            }
+            try container.encode(routeMap, forKey: .next)
+        }
         if required != type.defaultRequired {
             try container.encode(required, forKey: .required)
+        }
+    }
+
+    public func nextScreenID(for answer: FlowAnswer?) -> String? {
+        guard !routes.isEmpty else {
+            return next
+        }
+
+        switch answer {
+        case .choice(let value):
+            return routes[value] ?? next
+        case .choices(let values):
+            return values.compactMap { routes[$0] }.first ?? next
+        case .text(let value):
+            return routes[value] ?? next
+        case nil:
+            return next
         }
     }
 }
@@ -170,5 +204,26 @@ public struct FlowResult: Equatable, Sendable {
     public init(flowName: String, answers: [String: FlowAnswer]) {
         self.flowName = flowName
         self.answers = answers
+    }
+
+    public func text(_ screenID: String) -> String? {
+        if case .text(let value)? = answers[screenID] {
+            return value
+        }
+        return nil
+    }
+
+    public func choice(_ screenID: String) -> String? {
+        if case .choice(let value)? = answers[screenID] {
+            return value
+        }
+        return nil
+    }
+
+    public func choices(_ screenID: String) -> [String] {
+        if case .choices(let values)? = answers[screenID] {
+            return values
+        }
+        return []
     }
 }
