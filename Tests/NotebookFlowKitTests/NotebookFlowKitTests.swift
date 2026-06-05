@@ -146,6 +146,69 @@ final class NotebookFlowKitTests: XCTestCase {
         }
     }
 
+    func testAIGeneratorDecodesValidJSON() async throws {
+        let generator = NotebookFlowAIGenerator(provider: MockLLMProvider(response: Self.generatedFlowJSON))
+
+        let flow = try await generator.generateFlow(from: "Create onboarding for a study app.")
+
+        XCTAssertEqual(flow.name, "GeneratedFlow")
+        XCTAssertEqual(flow.screens.count, 3)
+        XCTAssertEqual(flow.screens[1].type, .choice)
+        XCTAssertEqual(flow.screens[1].options, ["Focus", "Review"])
+    }
+
+    func testAIGeneratorDecodesMarkdownWrappedJSON() async throws {
+        let response = """
+        ```json
+        \(Self.generatedFlowJSON)
+        ```
+        """
+        let generator = NotebookFlowAIGenerator(provider: MockLLMProvider(response: response))
+
+        let flow = try await generator.generateFlow(from: "Create onboarding for a study app.")
+
+        XCTAssertEqual(flow.name, "GeneratedFlow")
+        XCTAssertEqual(flow.screens.last?.type, .completion)
+    }
+
+    func testAIGeneratorRejectsInvalidJSON() async {
+        let generator = NotebookFlowAIGenerator(provider: MockLLMProvider(response: "This is not JSON."))
+
+        await assertAIGeneratorError(.invalidJSON) {
+            try await generator.generateFlow(from: "Create a flow.")
+        }
+    }
+
+    func testAIGeneratorRejectsMissingRouteTarget() async {
+        let generator = NotebookFlowAIGenerator(provider: MockLLMProvider(response: Self.generatedFlowWithMissingRouteJSON))
+
+        await assertAIGeneratorError(.validationFailed) {
+            try await generator.generateFlow(from: "Create a broken flow.")
+        }
+    }
+
+    func testAIGeneratorRejectsEmptyProviderResponse() async {
+        let generator = NotebookFlowAIGenerator(provider: MockLLMProvider(response: "   \n"))
+
+        await assertAIGeneratorError(.emptyResponse) {
+            try await generator.generateFlow(from: "Create a flow.")
+        }
+    }
+
+    private func assertAIGeneratorError(
+        _ expectedError: NotebookFlowAIError,
+        operation: () async throws -> NotebookFlow
+    ) async {
+        do {
+            _ = try await operation()
+            XCTFail("Expected \(expectedError), but generation succeeded.")
+        } catch let error as NotebookFlowAIError {
+            XCTAssertEqual(error, expectedError)
+        } catch {
+            XCTFail("Expected \(expectedError), but received \(error).")
+        }
+    }
+
     private static let starterFlowData = Data(
         """
         {
@@ -224,4 +287,61 @@ final class NotebookFlowKitTests: XCTestCase {
         }
         """.utf8
     )
+
+    private static let generatedFlowJSON = """
+    {
+      "name": "GeneratedFlow",
+      "screens": [
+        {
+          "id": "welcome",
+          "type": "text",
+          "title": "Welcome",
+          "next": "goal"
+        },
+        {
+          "id": "goal",
+          "type": "choice",
+          "title": "What do you want to improve?",
+          "options": ["Focus", "Review"],
+          "next": "done"
+        },
+        {
+          "id": "done",
+          "type": "completion",
+          "title": "You're ready"
+        }
+      ]
+    }
+    """
+
+    private static let generatedFlowWithMissingRouteJSON = """
+    {
+      "name": "BrokenGeneratedFlow",
+      "screens": [
+        {
+          "id": "goal",
+          "type": "choice",
+          "title": "Choose one",
+          "options": ["A"],
+          "next": {
+            "A": "missing",
+            "default": "done"
+          }
+        },
+        {
+          "id": "done",
+          "type": "completion",
+          "title": "Done"
+        }
+      ]
+    }
+    """
+}
+
+private struct MockLLMProvider: NotebookFlowLLMProvider {
+    let response: String
+
+    func generate(prompt: String) async throws -> String {
+        response
+    }
 }

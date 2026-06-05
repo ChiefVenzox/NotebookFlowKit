@@ -198,6 +198,59 @@ flow.choice(
 )
 ```
 
+## AI-generated SwiftUI flows
+
+NotebookFlowKit can generate `NotebookFlow` values from natural language prompts through a provider-agnostic interface. The package does not include an LLM provider and does not depend on OpenAI, Anthropic, Gemini, or any other AI SDK. You connect your own API client by conforming to `NotebookFlowLLMProvider`.
+
+The generated text is cleaned, decoded as NotebookFlow JSON, and validated before it is returned for rendering.
+
+```swift
+import NotebookFlowKit
+
+struct MockLLMProvider: NotebookFlowLLMProvider {
+    func generate(prompt: String) async throws -> String {
+        """
+        {
+          "name": "Onboarding",
+          "screens": [
+            {
+              "id": "welcome",
+              "type": "text",
+              "title": "Welcome",
+              "next": "goal"
+            },
+            {
+              "id": "goal",
+              "type": "choice",
+              "title": "What is your main goal?",
+              "options": ["Focus", "Fitness", "Learning"],
+              "next": "done"
+            },
+            {
+              "id": "done",
+              "type": "completion",
+              "title": "You're ready"
+            }
+          ]
+        }
+        """
+    }
+}
+
+let generator = NotebookFlowAIGenerator(provider: MockLLMProvider())
+let flow = try await generator.generateFlow(
+    from: "Create a short onboarding flow for a personal productivity app."
+)
+```
+
+You can render the generated flow like any other in-memory flow:
+
+```swift
+NotebookFlowView(flow: flow) { result in
+    print(result.answers)
+}
+```
+
 ## Validation
 
 `NotebookFlowLoader` validates JSON before rendering:

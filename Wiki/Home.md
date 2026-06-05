@@ -27,6 +27,7 @@ NotebookFlowView(fileName: "starter_flow") { result in
 - Swift Package Manager
 - Native SwiftUI rendering
 - JSON loading and validation
+- Optional AI-generated flow support
 - Flow state management
 - Completion callback with collected answers
 - Basic built-in theme
@@ -54,6 +55,7 @@ NotebookFlowView(fileName: "starter_flow") { result in
 - [[JSON Flow Format]]
 - [[SwiftUI Usage]]
 - [[Conditional Navigation]]
+- [[AI Generated Flows]]
 - [[Python Jupyter Helper]]
 - [[Theming]]
 - [[Testing]]
