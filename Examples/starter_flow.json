@@ -1,0 +1,32 @@
+{
+  "name": "StarterFlow",
+  "screens": [
+    {
+      "id": "welcome",
+      "type": "text",
+      "title": "Welcome",
+      "subtitle": "Let's personalize your app",
+      "next": "goal"
+    },
+    {
+      "id": "goal",
+      "type": "choice",
+      "title": "What is your goal?",
+      "options": ["Focus", "Fitness", "Learning"],
+      "next": "name"
+    },
+    {
+      "id": "name",
+      "type": "input",
+      "title": "What should we call you?",
+      "placeholder": "Your name",
+      "next": "done"
+    },
+    {
+      "id": "done",
+      "type": "completion",
+      "title": "You're ready",
+      "subtitle": "Your setup is complete"
+    }
+  ]
+}
