@@ -1,41 +1,89 @@
 # NotebookFlowKit
 
-NotebookFlowKit is a lightweight Swift Package for rendering JSON-defined onboarding, survey, quiz, setup wizard, and learning flows as native SwiftUI screens.
+[![Swift 5.9+](https://img.shields.io/badge/Swift-5.9%2B%20%7C%206.0-orange.svg)](https://swift.org)
+[![Platforms](https://img.shields.io/badge/Platforms-iOS%2016%2B%20%7C%20macOS%2013%2B-blue.svg)](Package.swift)
+[![Swift Package Manager](https://img.shields.io/badge/SPM-Compatible-brightgreen.svg)](Package.swift)
+[![CI](https://github.com/ChiefVenzox/NotebookFlowKit/actions/workflows/ci.yml/badge.svg)](https://github.com/ChiefVenzox/NotebookFlowKit/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
 
-Design a flow in Jupyter or Python, export it as JSON, add the JSON file to your app bundle, and render it without hardcoding every screen.
+**NotebookFlowKit** is a zero-dependency Swift Package for rendering JSON-defined **onboarding, survey, quiz, setup wizard, and learning flows** as native SwiftUI screens on iOS and macOS.
 
-## Requirements
+Author a flow in Python, Jupyter, plain JSON, or through any LLM—drop it into Xcode, and render a complete multi-step SwiftUI journey with built-in validation, conditional branching, theming, and typed answer collection.
 
-- Swift Package Manager
-- iOS 16+
-- macOS 13+
-- SwiftUI
-- No external dependencies
+---
+
+## Try It Immediately in Xcode
+
+Clone or download this repository and explore it right away with **zero configuration**:
+
+```bash
+git clone https://github.com/ChiefVenzox/NotebookFlowKit.git
+cd NotebookFlowKit
+```
+
+1. **Run the iOS & macOS Demo App (`⌘R`)**: Open [`Demo/NotebookFlowDemo.xcodeproj`](Demo/NotebookFlowDemo.xcodeproj), choose **My Mac** or any **iPhone Simulator**, and press **`⌘R`**—no signing team setup required. Explore the **Flow Gallery**, **Live JSON Lab**, and **AI Flow Studio**.
+2. **Interact with Xcode Canvas Previews**: Open [`Package.swift`](Package.swift) in Xcode and view [`Sources/NotebookFlowKit/NotebookFlowView.swift`](Sources/NotebookFlowKit/NotebookFlowView.swift) in the Canvas (`⌥⌘↩`).
+3. **Read Offline Apple DocC Docs (`⌃⇧⌘D`)**: Press **`⌃⇧⌘D`** (**Product > Build Documentation**) in Xcode to open the full `NotebookFlowKit` documentation catalog, or **Option-click (`⌥`-click)** any symbol for inline Quick Help.
+
+---
+
+## Documentation Hub
+
+Everything you need is organized under [`Docs/`](Docs/README.md) as well as inside Xcode's DocC viewer:
+
+| Guide | Topics Covered |
+| --- | --- |
+| **[Getting Started & Xcode Guide](Docs/Getting-Started-Xcode.md)** | Running the Demo app, Xcode Canvas `#Preview`s, DocC (`⌃⇧⌘D`), SPM installation, and bundle setup |
+| **[JSON Flow Format & Schema](Docs/JSON-Flow-Format.md)** | Screen fields, all 5 screen types + aliases, validation rules, and IDE autocomplete with [`notebook-flow.schema.json`](Schema/notebook-flow.schema.json) |
+| **[SwiftUI Usage & Recipes](Docs/SwiftUI-Usage.md)** | `@AppStorage` onboarding sheets, `Bundle.module`, dynamic flow reloading, `Codable` `FlowResult`, and custom UIs |
+| **[Conditional Navigation](Docs/Conditional-Navigation.md)** | Linear routing vs. answer-based branching (`choice`, `multiChoice`, `input`) and back-stack history |
+| **[Theming & Styling](Docs/Theming.md)** | Built-in presets (`.basic`, `.ocean`, `.forest`, `.warm`) and custom `NotebookFlowTheme` branding |
+| **[AI-Generated Flows](Docs/AI-Generated-Flows.md)** | Connecting OpenAI, Anthropic, Gemini, or Ollama via `NotebookFlowLLMProvider` & `NotebookFlowAIGenerator` |
+| **[Python & Jupyter Helper](Docs/Python-Jupyter-Helper.md)** | Fluent Python builder ([`Python/notebook_flow.py`](Python/notebook_flow.py)) and starter notebook ([`notebook_flow_quickstart.ipynb`](Examples/notebook_flow_quickstart.ipynb)) |
+| **[Complete API Reference](Docs/API-Reference.md)** | Every public Swift & Python type, initializer, property, method, and error enum |
+| **[Architecture Overview](Docs/Architecture.md)** | End-to-end data flow diagram, module responsibilities, and Swift 6 `Sendable` / `@MainActor` design |
+| **[Testing Guide](Docs/Testing.md)** | Running `swift test`, Xcode `⌘U`, headless `FlowStateManager` tests, and Python unit tests |
+| **[Troubleshooting & FAQ](Docs/Troubleshooting-and-FAQ.md)** | Fixing missing bundle files, optional vs. required inputs, SPM rules, and flow resets |
+
+---
 
 ## Installation
 
-Add NotebookFlowKit to your app in Xcode:
+### Add via Xcode
 
-1. Open **File > Add Package Dependencies**.
-2. Enter this repository URL.
-3. Add the `NotebookFlowKit` library to your app target.
+1. Open **File > Add Package Dependencies…** in Xcode.
+2. Enter `https://github.com/ChiefVenzox/NotebookFlowKit.git`.
+3. Select **Up to Next Major Version** (`0.1.0`) or **Branch: `main`**, and add `NotebookFlowKit` to your app target.
 
-Or add it to `Package.swift`:
-
-```swift
-.package(url: "https://github.com/ChiefVenzox/NotebookFlowKit.git", from: "0.1.0")
-```
+### Add via `Package.swift`
 
 ```swift
-.product(name: "NotebookFlowKit", package: "NotebookFlowKit")
+dependencies: [
+    .package(url: "https://github.com/ChiefVenzox/NotebookFlowKit.git", from: "0.1.0")
+    // Or track the main branch directly:
+    // .package(url: "https://github.com/ChiefVenzox/NotebookFlowKit.git", branch: "main")
+],
+targets: [
+    .target(
+        name: "YourApp",
+        dependencies: [
+            .product(name: "NotebookFlowKit", package: "NotebookFlowKit")
+        ]
+    )
+]
 ```
 
-## JSON Flow
+---
 
-Add a JSON file such as `starter_flow.json` to your app target:
+## Quick Start
+
+### 1. Define a Flow (`starter_flow.json`)
+
+Add `starter_flow.json` to your app target (ensure your app target is checked under **Target Membership** in Xcode):
 
 ```json
 {
+  "$schema": "https://raw.githubusercontent.com/ChiefVenzox/NotebookFlowKit/main/Schema/notebook-flow.schema.json",
   "name": "StarterFlow",
   "screens": [
     {
@@ -50,12 +98,23 @@ Add a JSON file such as `starter_flow.json` to your app target:
       "type": "choice",
       "title": "What is your goal?",
       "options": ["Focus", "Fitness", "Learning"],
+      "next": {
+        "Fitness": "fitness_setup",
+        "default": "name"
+      }
+    },
+    {
+      "id": "fitness_setup",
+      "type": "text",
+      "title": "Movement Reminders",
+      "subtitle": "We'll schedule short active breaks throughout your day.",
       "next": "name"
     },
     {
       "id": "name",
       "type": "input",
       "title": "What should we call you?",
+      "placeholder": "Your name",
       "next": "done"
     },
     {
@@ -68,49 +127,7 @@ Add a JSON file such as `starter_flow.json` to your app target:
 }
 ```
 
-Supported screen types:
-
-- `text`
-- `choice`
-- `multiChoice`
-- `input`
-- `completion`
-
-Aliases such as `multi_choice`, `single_choice`, `text_input`, and `done` are also accepted.
-
-## Conditional Navigation
-
-Use a string `next` value for linear flows:
-
-```json
-{
-  "id": "goal",
-  "type": "choice",
-  "title": "What is your goal?",
-  "options": ["Focus", "Fitness", "Learning"],
-  "next": "name"
-}
-```
-
-Use an object `next` value for answer-based branching:
-
-```json
-{
-  "id": "goal",
-  "type": "choice",
-  "title": "What is your goal?",
-  "options": ["Focus", "Fitness", "Learning"],
-  "next": {
-    "Fitness": "fitness_setup",
-    "Learning": "learning_setup",
-    "default": "focus_setup"
-  }
-}
-```
-
-For single choice screens, the selected option is matched against the route keys. For multi-choice screens, the first selected option with a matching route wins. `default` is used when no route matches.
-
-## SwiftUI Usage
+### 2. Render in SwiftUI
 
 ```swift
 import SwiftUI
@@ -118,164 +135,106 @@ import NotebookFlowKit
 
 struct OnboardingView: View {
     var body: some View {
-        NotebookFlowView(fileName: "starter_flow") { result in
-            print(result.answers)
+        NotebookFlowView(fileName: "starter_flow", theme: .ocean) { result in
+            let goal = result.choice("goal")
+            let name = result.text("name")
+            print("Goal: \(goal ?? "None"), Name: \(name ?? "Guest")")
         }
     }
 }
 ```
 
-You can also render an in-memory flow:
+You can also build flows directly in Swift without JSON:
 
 ```swift
 let flow = NotebookFlow(
-    name: "StarterFlow",
+    name: "QuickFlow",
     screens: [
-        FlowScreen(id: "welcome", type: .text, title: "Welcome", next: "goal"),
-        FlowScreen(id: "goal", type: .choice, title: "What is your goal?", options: ["Focus", "Learning"], next: "done"),
-        FlowScreen(id: "done", type: .completion, title: "You're ready")
+        FlowScreen(id: "welcome", type: .text, title: "Welcome", next: "topics"),
+        FlowScreen(id: "topics", type: .multiChoice, title: "Pick topics", options: ["SwiftUI", "Python"], next: "done"),
+        FlowScreen(id: "done", type: .completion, title: "All set!")
     ]
 )
 
-NotebookFlowView(flow: flow) { result in
-    print(result.answers)
+NotebookFlowView(flow: flow, theme: .forest, showsProgress: true) { result in
+    print(result.choices("topics"))
 }
 ```
 
-Collected answers are returned as `[String: FlowAnswer]`, keyed by screen ID:
+---
 
-```swift
-let goal = result.choice("goal")
-let name = result.text("name")
-let topics = result.choices("topics")
-```
+## Authoring from Python & Jupyter
 
-You can still inspect raw answers directly:
-
-```swift
-print(result.answers)
-```
-
-NotebookFlowKit shows a basic progress bar by default. Disable it if your app already has its own progress UI:
-
-```swift
-NotebookFlowView(
-    fileName: "starter_flow",
-    showsProgress: false,
-    onComplete: { result in
-        print(result.answers)
-    }
-)
-```
-
-## Python/Jupyter Helper
-
-Use `Python/notebook_flow.py` in a notebook or Python script:
+Use [`Python/notebook_flow.py`](Python/notebook_flow.py) (or open [`Examples/notebook_flow_quickstart.ipynb`](Examples/notebook_flow_quickstart.ipynb)):
 
 ```python
 from notebook_flow import NotebookFlow
 
-flow = NotebookFlow("StarterFlow")
-flow.text("welcome", title="Welcome", subtitle="Let's personalize your app", next="goal")
-flow.choice("goal", title="What is your goal?", options=["Focus", "Fitness", "Learning"], next="name")
-flow.input("name", title="What should we call you?", next="done")
-flow.completion("done", title="You're ready", subtitle="Your setup is complete")
-flow.export("starter_flow.json")
-```
-
-Branching flows can pass a Python dictionary as `next`:
-
-```python
-flow.choice(
-    "goal",
-    title="What is your goal?",
-    options=["Focus", "Fitness", "Learning"],
-    next={
-        "Fitness": "fitness_setup",
-        "Learning": "learning_setup",
-        "default": "focus_setup",
-    },
+flow = (
+    NotebookFlow("StarterFlow")
+    .text("welcome", title="Welcome", subtitle="Let's personalize your app", next="goal")
+    .choice("goal", title="What is your goal?", options=["Focus", "Fitness", "Learning"], next="name")
+    .input("name", title="What should we call you?", placeholder="Your name", next="done")
+    .completion("done", title="You're ready", subtitle="Your setup is complete")
 )
+
+flow.export("starter_flow.json")  # Validates all IDs and routes automatically before writing
 ```
 
-## AI-generated SwiftUI flows
+---
 
-NotebookFlowKit can generate `NotebookFlow` values from natural language prompts through a provider-agnostic interface. The package does not include an LLM provider and does not depend on OpenAI, Anthropic, Gemini, or any other AI SDK. You connect your own API client by conforming to `NotebookFlowLLMProvider`.
+## AI-Generated Flows (Provider-Agnostic)
 
-The generated text is cleaned, decoded as NotebookFlow JSON, and validated before it is returned for rendering.
+Connect any LLM client by conforming to `NotebookFlowLLMProvider`—no third-party AI SDK required:
 
 ```swift
-import NotebookFlowKit
-
-struct MockLLMProvider: NotebookFlowLLMProvider {
+struct MyLLMProvider: NotebookFlowLLMProvider {
     func generate(prompt: String) async throws -> String {
-        """
-        {
-          "name": "Onboarding",
-          "screens": [
-            {
-              "id": "welcome",
-              "type": "text",
-              "title": "Welcome",
-              "next": "goal"
-            },
-            {
-              "id": "goal",
-              "type": "choice",
-              "title": "What is your main goal?",
-              "options": ["Focus", "Fitness", "Learning"],
-              "next": "done"
-            },
-            {
-              "id": "done",
-              "type": "completion",
-              "title": "You're ready"
-            }
-          ]
-        }
-        """
+        // Call OpenAI, Anthropic, Gemini, Apple Foundation Models, or Ollama
     }
 }
 
-let generator = NotebookFlowAIGenerator(provider: MockLLMProvider())
+let generator = NotebookFlowAIGenerator(provider: MyLLMProvider())
 let flow = try await generator.generateFlow(
     from: "Create a short onboarding flow for a personal productivity app."
 )
 ```
 
-You can render the generated flow like any other in-memory flow:
+---
 
-```swift
-NotebookFlowView(flow: flow) { result in
-    print(result.answers)
-}
+## Repository Layout
+
+```text
+NotebookFlowKit/
+├── Package.swift                              # Swift Package manifest (iOS 16+, macOS 13+)
+├── Sources/NotebookFlowKit/                   # Core library + Xcode #Preview macros
+│   └── NotebookFlowKit.docc/                  # Native Apple DocC documentation catalog
+├── Demo/
+│   ├── NotebookFlowDemo.xcodeproj             # Ready-to-run iOS & macOS demo app (Cmd+R)
+│   └── NotebookFlowDemo/                      # Gallery, Live JSON Lab, and AI Studio
+├── Docs/                                      # Full Markdown documentation suite
+├── Schema/notebook-flow.schema.json           # JSON Schema (Draft 2020-12) for IDE autocomplete
+├── Python/                                    # Fluent Python/Jupyter helper + unit tests
+├── Examples/                                  # Sample JSON flows, SwiftUI snippet, and .ipynb
+└── Tests/NotebookFlowKitTests/                # Swift unit test suite
 ```
 
-## Validation
+---
 
-`NotebookFlowLoader` validates JSON before rendering:
-
-- the flow must contain at least one screen
-- screen IDs must be unique
-- `next` values must point to existing screens
-- choice and multi-choice screens must include options
-
-## Examples
-
-- `Examples/starter_flow.json`
-- `Examples/conditional_flow.json`
-- `Examples/DemoNotebookFlowView.swift`
-
-## Tests
-
-Run the package tests:
+## Running Tests
 
 ```bash
+# Swift package unit tests
 swift test
+
+# Python helper unit tests
+python3 -m unittest discover -s Python -v
 ```
 
-## Author
+---
 
-Created by [ChiefVenzox](https://github.com/ChiefVenzox).
+## Author & License
 
-Website: [www.hnmlabs.com](https://www.hnmlabs.com)
+Created by [ChiefVenzox](https://github.com/ChiefVenzox) — [www.hnmlabs.com](https://www.hnmlabs.com)
+
+Released under the [MIT License](LICENSE).

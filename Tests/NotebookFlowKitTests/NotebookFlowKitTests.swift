@@ -16,6 +16,32 @@ final class NotebookFlowKitTests: XCTestCase {
         XCTAssertEqual(flow.screens[3].type, .completion)
     }
 
+    func testDecodesJSONStringWithSchemaProperty() throws {
+        let json = """
+        {
+          "$schema": "../Schema/notebook-flow.schema.json",
+          "name": "SchemaFlow",
+          "screens": [
+            {
+              "id": "welcome",
+              "type": "text",
+              "title": "Welcome",
+              "next": "done"
+            },
+            {
+              "id": "done",
+              "type": "completion",
+              "title": "All done"
+            }
+          ]
+        }
+        """
+
+        let flow = try NotebookFlowLoader().decode(jsonString: json)
+        XCTAssertEqual(flow.name, "SchemaFlow")
+        XCTAssertEqual(flow.screens.count, 2)
+    }
+
     func testDecodesMultiChoiceAliases() throws {
         let json = """
         {
@@ -52,6 +78,7 @@ final class NotebookFlowKitTests: XCTestCase {
         XCTAssertEqual(manager.currentStepIndex, 1)
         XCTAssertEqual(manager.totalScreens, 4)
         XCTAssertEqual(manager.progressFraction, 0.25, accuracy: 0.001)
+        XCTAssertEqual(manager.visitedScreenIDs, ["welcome"])
 
         XCTAssertEqual(manager.advance(), .advanced(to: flow.screens[1]))
         XCTAssertEqual(manager.currentScreen?.id, "goal")
@@ -63,6 +90,7 @@ final class NotebookFlowKitTests: XCTestCase {
 
         manager.setText("Ayla", for: "name")
         XCTAssertEqual(manager.advance(), .advanced(to: flow.screens[3]))
+        XCTAssertEqual(manager.visitedScreenIDs, ["welcome", "goal", "name", "done"])
 
         let completion = manager.advance()
         guard case .completed(let result) = completion else {
@@ -76,6 +104,111 @@ final class NotebookFlowKitTests: XCTestCase {
         XCTAssertEqual(result.choice("goal"), "Learning")
         XCTAssertEqual(result.text("name"), "Ayla")
         XCTAssertEqual(result.choices("goal"), [])
+    }
+
+    @MainActor
+    func testResetAndLoadNewFlowInStateManager() throws {
+        let starter = try NotebookFlowLoader().decode(Self.starterFlowData)
+        let conditional = try NotebookFlowLoader().decode(Self.conditionalFlowData)
+        let manager = FlowStateManager(flow: starter)
+
+        _ = manager.advance()
+        manager.selectChoice("Focus", for: "goal")
+        XCTAssertTrue(manager.canGoBack)
+
+        manager.reset()
+        XCTAssertEqual(manager.currentScreen?.id, "welcome")
+        XCTAssertFalse(manager.canGoBack)
+        XCTAssertTrue(manager.answers.isEmpty)
+
+        manager.load(conditional)
+        XCTAssertEqual(manager.flow.name, "ConditionalFlow")
+        XCTAssertEqual(manager.totalScreens, 5)
+        XCTAssertEqual(manager.currentScreen?.id, "welcome")
+    }
+
+    @MainActor
+    func testMultiChoiceRoutingAndOptionalInput() throws {
+        let flow = NotebookFlow(
+            name: "Survey",
+            screens: [
+                FlowScreen(
+                    id: "topics",
+                    type: .multiChoice,
+                    title: "Topics",
+                    options: ["Design", "Python", "SwiftUI"],
+                    next: "general",
+                    routes: ["SwiftUI": "swift_notes", "Python": "python_notes"]
+                ),
+                FlowScreen(
+                    id: "swift_notes",
+                    type: .input,
+                    title: "Optional note",
+                    next: "done",
+                    required: false
+                ),
+                FlowScreen(
+                    id: "python_notes",
+                    type: .text,
+                    title: "Python",
+                    next: "done"
+                ),
+                FlowScreen(
+                    id: "general",
+                    type: .text,
+                    title: "General",
+                    next: "done"
+                ),
+                FlowScreen(
+                    id: "done",
+                    type: .completion,
+                    title: "Done"
+                ),
+            ]
+        )
+
+        try flow.validate()
+        let manager = FlowStateManager(flow: flow)
+
+        manager.toggleChoice("Design", for: "topics")
+        manager.toggleChoice("SwiftUI", for: "topics")
+        XCTAssertEqual(manager.answer(for: "topics")?.arrayValue, ["Design", "SwiftUI"])
+        XCTAssertNil(manager.answer(for: "topics")?.stringValue)
+
+        guard case .advanced(let nextScreen) = manager.advance() else {
+            return XCTFail("Expected multiChoice route to advance.")
+        }
+        XCTAssertEqual(nextScreen.id, "swift_notes")
+
+        // Optional input should allow advancing without typing text
+        XCTAssertTrue(manager.canAdvance)
+        guard case .advanced(let completionScreen) = manager.advance() else {
+            return XCTFail("Expected optional input to advance.")
+        }
+        XCTAssertEqual(completionScreen.id, "done")
+    }
+
+    func testFlowResultCodableRoundTrip() throws {
+        let original = FlowResult(
+            flowName: "RoundTrip",
+            answers: [
+                "name": .text("Deniz"),
+                "goal": .choice("Focus"),
+                "topics": .choices(["SwiftUI", "Jupyter"]),
+            ]
+        )
+
+        let data = try JSONEncoder().encode(original)
+        let decoded = try JSONDecoder().decode(FlowResult.self, from: data)
+        XCTAssertEqual(decoded, original)
+        XCTAssertEqual(decoded.answers["topics"]?.description, "SwiftUI, Jupyter")
+    }
+
+    func testThemePresetsAreDistinct() {
+        XCTAssertEqual(NotebookFlowTheme.basic, NotebookFlowTheme())
+        XCTAssertNotEqual(NotebookFlowTheme.basic, NotebookFlowTheme.ocean)
+        XCTAssertNotEqual(NotebookFlowTheme.ocean, NotebookFlowTheme.forest)
+        XCTAssertNotEqual(NotebookFlowTheme.forest, NotebookFlowTheme.warm)
     }
 
     @MainActor

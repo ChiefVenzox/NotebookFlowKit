@@ -1,0 +1,50 @@
+{
+  "name": "ConditionalFlow",
+  "screens": [
+    {
+      "id": "welcome",
+      "type": "text",
+      "title": "Personalized Path",
+      "subtitle": "Each goal routes to a tailored setup screen.",
+      "next": "goal"
+    },
+    {
+      "id": "goal",
+      "type": "choice",
+      "title": "What is your main focus?",
+      "options": ["Focus", "Fitness", "Learning"],
+      "next": {
+        "Fitness": "fitness_setup",
+        "Learning": "learning_setup",
+        "default": "focus_setup"
+      }
+    },
+    {
+      "id": "focus_setup",
+      "type": "text",
+      "title": "Focus Setup",
+      "subtitle": "We'll keep notifications quiet during deep work blocks.",
+      "next": "done"
+    },
+    {
+      "id": "fitness_setup",
+      "type": "text",
+      "title": "Fitness Setup",
+      "subtitle": "We'll schedule movement reminders and recovery check-ins.",
+      "next": "done"
+    },
+    {
+      "id": "learning_setup",
+      "type": "text",
+      "title": "Learning Setup",
+      "subtitle": "We'll organize daily spaced-repetition study sessions.",
+      "next": "done"
+    },
+    {
+      "id": "done",
+      "type": "completion",
+      "title": "Path Configured",
+      "subtitle": "Tap Done to inspect your answers."
+    }
+  ]
+}

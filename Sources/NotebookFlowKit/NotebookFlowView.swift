@@ -1,13 +1,38 @@
 import SwiftUI
 
+/// Native SwiftUI container that renders a ``NotebookFlow`` screen by screen, manages progress and back navigation,
+/// and delivers a ``FlowResult`` when the user finishes.
+///
+/// Load a bundled JSON flow by name:
+/// ```swift
+/// NotebookFlowView(fileName: "starter_flow") { result in
+///     print(result.answers)
+/// }
+/// ```
+///
+/// Or pass an in-memory ``NotebookFlow`` (including flows created with ``NotebookFlowAIGenerator``):
+/// ```swift
+/// NotebookFlowView(flow: generatedFlow, theme: .ocean) { result in
+///     print(result.choice("goal") ?? "No goal")
+/// }
+/// ```
 public struct NotebookFlowView: View {
     @StateObject private var manager: FlowStateManager
 
+    private let sourceFlow: NotebookFlow
     private let theme: NotebookFlowTheme
     private let showsProgress: Bool
     private let loadError: Error?
     private let onComplete: (FlowResult) -> Void
 
+    /// Creates a SwiftUI flow view by loading a JSON file from `bundle`.
+    ///
+    /// - Parameters:
+    ///   - fileName: JSON resource name, with or without `.json` (for example, `"starter_flow"`).
+    ///   - bundle: Bundle containing the JSON file (`.main` by default).
+    ///   - theme: Visual styling configuration (`.basic` by default).
+    ///   - showsProgress: Whether to show the step progress bar at the top of the flow.
+    ///   - onComplete: Closure invoked with a ``FlowResult`` when the user finishes the flow.
     public init(
         fileName: String,
         bundle: Bundle = .main,
@@ -22,9 +47,12 @@ public struct NotebookFlowView: View {
         switch loadResult {
         case .success(let flow):
             _manager = StateObject(wrappedValue: FlowStateManager(flow: flow))
+            sourceFlow = flow
             loadError = nil
         case .failure(let error):
-            _manager = StateObject(wrappedValue: FlowStateManager(flow: NotebookFlow(name: fileName, screens: [])))
+            let fallback = NotebookFlow(name: fileName, screens: [])
+            _manager = StateObject(wrappedValue: FlowStateManager(flow: fallback))
+            sourceFlow = fallback
             loadError = error
         }
 
@@ -33,6 +61,16 @@ public struct NotebookFlowView: View {
         self.onComplete = onComplete
     }
 
+    /// Creates a SwiftUI flow view from an in-memory ``NotebookFlow``.
+    ///
+    /// If the parent view later passes a different `flow` value, `NotebookFlowView` automatically
+    /// loads the new flow and resets navigation to its first screen.
+    ///
+    /// - Parameters:
+    ///   - flow: Validated ``NotebookFlow`` value to present.
+    ///   - theme: Visual styling configuration (`.basic` by default).
+    ///   - showsProgress: Whether to show the step progress bar at the top of the flow.
+    ///   - onComplete: Closure invoked with a ``FlowResult`` when the user finishes the flow.
     public init(
         flow: NotebookFlow,
         theme: NotebookFlowTheme = .basic,
@@ -40,6 +78,7 @@ public struct NotebookFlowView: View {
         onComplete: @escaping (FlowResult) -> Void
     ) {
         _manager = StateObject(wrappedValue: FlowStateManager(flow: flow))
+        self.sourceFlow = flow
         self.theme = theme
         self.showsProgress = showsProgress
         self.loadError = nil
@@ -47,6 +86,23 @@ public struct NotebookFlowView: View {
     }
 
     public var body: some View {
+        let stateManager = manager
+        if #available(iOS 17.0, macOS 14.0, *) {
+            mainContent.onChange(of: sourceFlow) { _, updatedFlow in
+                Task { @MainActor in
+                    stateManager.load(updatedFlow)
+                }
+            }
+        } else {
+            mainContent.onChange(of: sourceFlow) { updatedFlow in
+                Task { @MainActor in
+                    stateManager.load(updatedFlow)
+                }
+            }
+        }
+    }
+
+    private var mainContent: some View {
         Group {
             if let loadError {
                 errorView(loadError)
@@ -66,28 +122,42 @@ public struct NotebookFlowView: View {
                 progressHeader
             }
 
-            Spacer(minLength: 24)
+            ViewThatFits(in: .vertical) {
+                VStack(alignment: .leading, spacing: theme.spacing) {
+                    Spacer(minLength: 24)
+                    screenBody(for: screen)
+                    Spacer(minLength: 24)
+                }
 
-            header(for: screen)
-
-            switch screen.type {
-            case .text, .completion:
-                EmptyView()
-            case .choice:
-                choiceList(for: screen)
-            case .multiChoice:
-                multiChoiceList(for: screen)
-            case .input:
-                textInput(for: screen)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: theme.spacing) {
+                        screenBody(for: screen)
+                    }
+                    .padding(.vertical, 12)
+                }
             }
-
-            Spacer(minLength: 24)
 
             footer(for: screen)
         }
         .padding(24)
         .frame(maxWidth: 560, maxHeight: .infinity, alignment: .leading)
         .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func screenBody(for screen: FlowScreen) -> some View {
+        header(for: screen)
+
+        switch screen.type {
+        case .text, .completion:
+            EmptyView()
+        case .choice:
+            choiceList(for: screen)
+        case .multiChoice:
+            multiChoiceList(for: screen)
+        case .input:
+            textInput(for: screen)
+        }
     }
 
     private var progressHeader: some View {
@@ -155,6 +225,12 @@ public struct NotebookFlowView: View {
             .textFieldStyle(.roundedBorder)
             .font(.body)
             .padding(.top, 8)
+            .submitLabel(.continue)
+            .onSubmit {
+                if manager.canAdvance {
+                    handleAdvance()
+                }
+            }
     }
 
     private func footer(for screen: FlowScreen) -> some View {
@@ -277,4 +353,115 @@ public struct NotebookFlowView: View {
         }
         return false
     }
+}
+
+// MARK: - Xcode Canvas Previews
+
+#Preview("Starter Onboarding Flow") {
+    NotebookFlowView(
+        flow: NotebookFlow(
+            name: "StarterFlow",
+            screens: [
+                FlowScreen(
+                    id: "welcome",
+                    type: .text,
+                    title: "Welcome to NotebookFlowKit",
+                    subtitle: "Design onboarding, surveys, and setup wizards in JSON or Python.",
+                    next: "goal"
+                ),
+                FlowScreen(
+                    id: "goal",
+                    type: .choice,
+                    title: "What are you building today?",
+                    subtitle: "Choose one to personalize your setup.",
+                    options: ["App Onboarding", "User Survey", "Interactive Quiz"],
+                    next: "name"
+                ),
+                FlowScreen(
+                    id: "name",
+                    type: .input,
+                    title: "What should we call your project?",
+                    placeholder: "MyAwesomeApp",
+                    next: "done"
+                ),
+                FlowScreen(
+                    id: "done",
+                    type: .completion,
+                    title: "You're ready to ship",
+                    subtitle: "Your SwiftUI flow is configured."
+                ),
+            ]
+        )
+    ) { _ in }
+}
+
+#Preview("Conditional Branching Flow") {
+    NotebookFlowView(
+        flow: NotebookFlow(
+            name: "ConditionalFlow",
+            screens: [
+                FlowScreen(
+                    id: "goal",
+                    type: .choice,
+                    title: "Choose your learning path",
+                    options: ["SwiftUI", "Python & Jupyter"],
+                    next: "swiftui_setup",
+                    routes: ["Python & Jupyter": "python_setup"]
+                ),
+                FlowScreen(
+                    id: "swiftui_setup",
+                    type: .text,
+                    title: "SwiftUI Track",
+                    subtitle: "Drop NotebookFlowView into any sheet, tab, or NavigationStack.",
+                    next: "done"
+                ),
+                FlowScreen(
+                    id: "python_setup",
+                    type: .text,
+                    title: "Python & Jupyter Track",
+                    subtitle: "Author flows in notebooks and export validated JSON.",
+                    next: "done"
+                ),
+                FlowScreen(
+                    id: "done",
+                    type: .completion,
+                    title: "Path selected"
+                ),
+            ]
+        ),
+        theme: .forest
+    ) { _ in }
+}
+
+#Preview("Multi-Choice & Ocean Theme") {
+    NotebookFlowView(
+        flow: NotebookFlow(
+            name: "SurveyFlow",
+            screens: [
+                FlowScreen(
+                    id: "topics",
+                    type: .multiChoice,
+                    title: "Which features matter most?",
+                    subtitle: "Select all that apply.",
+                    options: [
+                        "Zero external dependencies",
+                        "Conditional JSON routing",
+                        "Custom SwiftUI themes",
+                        "AI-generated flows",
+                    ],
+                    next: "done"
+                ),
+                FlowScreen(
+                    id: "done",
+                    type: .completion,
+                    title: "Thanks for sharing!"
+                ),
+            ]
+        ),
+        theme: .ocean
+    ) { _ in }
+}
+
+#Preview("Missing File Error State") {
+    NotebookFlowView(fileName: "nonexistent_flow") { _ in }
 }

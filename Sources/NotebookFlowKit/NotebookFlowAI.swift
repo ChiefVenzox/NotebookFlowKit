@@ -1,13 +1,38 @@
 import Foundation
 
-public protocol NotebookFlowLLMProvider {
+/// Provider-agnostic interface for connecting any local or cloud Large Language Model to ``NotebookFlowAIGenerator``.
+///
+/// NotebookFlowKit never bundles an AI SDK or sends network traffic on its own. Conform to
+/// `NotebookFlowLLMProvider` using `URLSession` or your preferred client SDK to generate flows from prompts:
+///
+/// ```swift
+/// struct MyLLMProvider: NotebookFlowLLMProvider {
+///     func generate(prompt: String) async throws -> String {
+///         // Forward `prompt` to OpenAI, Anthropic, Gemini, Apple Foundation Models, or Ollama
+///         // and return the raw text response.
+///     }
+/// }
+/// ```
+public protocol NotebookFlowLLMProvider: Sendable {
+    /// Generates a raw string response for the given schema-instructed prompt.
+    ///
+    /// - Parameter prompt: Full prompt produced by ``NotebookFlowPromptBuilder``.
+    /// - Returns: Raw model text containing a NotebookFlow JSON object (markdown fences are stripped automatically).
     func generate(prompt: String) async throws -> String
 }
 
+/// Errors thrown during AI-assisted flow generation by ``NotebookFlowAIGenerator``.
 public enum NotebookFlowAIError: Error, Equatable, LocalizedError, Sendable {
+    /// The model response did not contain a decodable ``NotebookFlow`` JSON object.
     case invalidJSON
+
+    /// The model returned valid JSON, but it failed ``NotebookFlow/validate()`` (for example, a broken `next` target).
     case validationFailed
+
+    /// The underlying ``NotebookFlowLLMProvider`` threw an error while generating a response.
     case providerFailed
+
+    /// The underlying ``NotebookFlowLLMProvider`` returned an empty or whitespace-only string.
     case emptyResponse
 
     public var errorDescription: String? {
@@ -24,9 +49,12 @@ public enum NotebookFlowAIError: Error, Equatable, LocalizedError, Sendable {
     }
 }
 
+/// Constructs schema-aware prompts that instruct an LLM to emit valid ``NotebookFlow`` JSON.
 public struct NotebookFlowPromptBuilder: Sendable {
+    /// Creates a prompt builder with the standard NotebookFlow schema instruction.
     public init() {}
 
+    /// System/schema instruction describing valid ``NotebookFlow`` JSON structure and routing rules.
     public var schemaInstruction: String {
         """
         You generate NotebookFlow JSON for a SwiftUI flow renderer.
@@ -67,6 +95,10 @@ public struct NotebookFlowPromptBuilder: Sendable {
         """
     }
 
+    /// Combines ``schemaInstruction`` with a natural-language `userPrompt`.
+    ///
+    /// - Parameter userPrompt: Description of the onboarding, survey, quiz, or setup flow to generate.
+    /// - Returns: Complete prompt string ready to send to a ``NotebookFlowLLMProvider``.
     public func buildPrompt(from userPrompt: String) -> String {
         """
         \(schemaInstruction)
@@ -77,21 +109,39 @@ public struct NotebookFlowPromptBuilder: Sendable {
     }
 }
 
-public struct NotebookFlowAIGenerator {
+/// Generates, cleans, decodes, and validates ``NotebookFlow`` definitions from natural-language prompts.
+///
+/// ```swift
+/// let generator = NotebookFlowAIGenerator(provider: myProvider)
+/// let flow = try await generator.generateFlow(
+///     from: "Create a 4-step onboarding flow for a language learning app."
+/// )
+/// ```
+public struct NotebookFlowAIGenerator: Sendable {
     private let provider: any NotebookFlowLLMProvider
     private let promptBuilder: NotebookFlowPromptBuilder
-    private let decoder: JSONDecoder
 
+    /// Creates an AI flow generator backed by `provider`.
+    ///
+    /// - Parameters:
+    ///   - provider: Any type conforming to ``NotebookFlowLLMProvider``.
+    ///   - promptBuilder: Prompt builder supplying schema instructions.
     public init(
         provider: any NotebookFlowLLMProvider,
-        promptBuilder: NotebookFlowPromptBuilder = NotebookFlowPromptBuilder(),
-        decoder: JSONDecoder = JSONDecoder()
+        promptBuilder: NotebookFlowPromptBuilder = NotebookFlowPromptBuilder()
     ) {
         self.provider = provider
         self.promptBuilder = promptBuilder
-        self.decoder = decoder
     }
 
+    /// Generates and validates a ``NotebookFlow`` from a natural-language description.
+    ///
+    /// Markdown code fences and surrounding prose are automatically stripped before JSON decoding,
+    /// and ``NotebookFlow/validate()`` is run before returning the resulting flow.
+    ///
+    /// - Parameter userPrompt: Natural-language description of the desired flow.
+    /// - Returns: A validated ``NotebookFlow`` ready for ``NotebookFlowView``.
+    /// - Throws: ``NotebookFlowAIError`` if generation, JSON extraction, decoding, or validation fails.
     public func generateFlow(from userPrompt: String) async throws -> NotebookFlow {
         let prompt = promptBuilder.buildPrompt(from: userPrompt)
         let response: String
@@ -117,7 +167,7 @@ public struct NotebookFlowAIGenerator {
 
         let flow: NotebookFlow
         do {
-            flow = try decoder.decode(NotebookFlow.self, from: jsonData)
+            flow = try JSONDecoder().decode(NotebookFlow.self, from: jsonData)
         } catch {
             throw NotebookFlowAIError.invalidJSON
         }
