@@ -1,0 +1,38 @@
+{
+  "$schema": "../Schema/notebook-flow.schema.json",
+  "name": "MultiChoiceSurvey",
+  "screens": [
+    {
+      "id": "topics",
+      "type": "multiChoice",
+      "title": "Which topics interest you?",
+      "subtitle": "Select all that apply.",
+      "options": ["SwiftUI", "Python", "Machine Learning", "Product Design"],
+      "next": {
+        "SwiftUI": "swift_experience",
+        "default": "feedback"
+      }
+    },
+    {
+      "id": "swift_experience",
+      "type": "choice",
+      "title": "How long have you used SwiftUI?",
+      "options": ["Just starting", "1–2 years", "3+ years"],
+      "next": "feedback"
+    },
+    {
+      "id": "feedback",
+      "type": "input",
+      "title": "Anything specific you want to build? (Optional)",
+      "placeholder": "Onboarding wizard, quiz, survey...",
+      "required": false,
+      "next": "done"
+    },
+    {
+      "id": "done",
+      "type": "completion",
+      "title": "Thanks for sharing!",
+      "subtitle": "Your preferences have been saved."
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ChiefVenzox/NotebookFlowKit/main/Schema/notebook-flow.schema.json",
+  "title": "NotebookFlow",
+  "description": "JSON flow definition rendered as native SwiftUI screens by NotebookFlowKit.",
+  "type": "object",
+  "required": ["name", "screens"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional URI or relative path to the NotebookFlow JSON Schema."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable flow identifier echoed back in FlowResult.flowName."
+    },
+    "screens": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Ordered list of screens in the flow. Navigation starts at the first element.",
+      "items": {
+        "$ref": "#/$defs/FlowScreen"
+      }
+    }
+  },
+  "$defs": {
+    "FlowScreen": {
+      "type": "object",
+      "required": ["id", "type", "title"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique identifier for this screen within the flow and answer key in FlowResult.answers."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "choice",
+            "single_choice",
+            "single-choice",
+            "singlechoice",
+            "multiChoice",
+            "multi_choice",
+            "multi-choice",
+            "multichoice",
+            "multi",
+            "input",
+            "text_input",
+            "text-input",
+            "textinput",
+            "completion",
+            "done"
+          ],
+          "description": "Screen presentation and interaction type."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Primary headline displayed on the screen."
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Optional supporting description displayed below title."
+        },
+        "options": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Selectable option labels (required for choice and multiChoice screens)."
+        },
+        "placeholder": {
+          "type": "string",
+          "description": "Optional placeholder hint shown inside input text fields."
+        },
+        "next": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "description": "Target screen id for linear navigation."
+            },
+            {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Conditional answer-to-screen route map. Use 'default' for fallback routing."
+            }
+          ],
+          "description": "Next screen id or conditional route map."
+        },
+        "required": {
+          "type": "boolean",
+          "description": "Whether an answer is mandatory before advancing. Defaults to true for choice, multiChoice, and input."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "choice",
+                  "single_choice",
+                  "single-choice",
+                  "singlechoice",
+                  "multiChoice",
+                  "multi_choice",
+                  "multi-choice",
+                  "multichoice",
+                  "multi"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": ["options"]
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "name": "DeveloperSurveyFlow",
+  "screens": [
+    {
+      "id": "platforms",
+      "type": "multiChoice",
+      "title": "Which Apple platforms do you target?",
+      "subtitle": "Select one or more platforms.",
+      "options": ["iOS", "iPadOS", "macOS"],
+      "next": "workflow"
+    },
+    {
+      "id": "workflow",
+      "type": "choice",
+      "title": "How do you author flow content?",
+      "options": ["Python / Jupyter", "Handwritten JSON", "LLM Generation"],
+      "next": {
+        "Python / Jupyter": "notebook_tip",
+        "default": "notes"
+      }
+    },
+    {
+      "id": "notebook_tip",
+      "type": "text",
+      "title": "Tip: Fluent Python Builder",
+      "subtitle": "Use Python/notebook_flow.py to validate and export JSON directly into your Xcode target.",
+      "next": "notes"
+    },
+    {
+      "id": "notes",
+      "type": "input",
+      "title": "Any additional notes? (Optional)",
+      "subtitle": "Required is set to false on this screen, so you can skip it.",
+      "placeholder": "Optional feedback",
+      "required": false,
+      "next": "done"
+    },
+    {
+      "id": "done",
+      "type": "completion",
+      "title": "Survey Complete",
+      "subtitle": "Thank you for trying NotebookFlowKit."
+    }
+  ]
+}

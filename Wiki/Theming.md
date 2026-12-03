@@ -1,21 +1,28 @@
 # Theming
 
-NotebookFlowKit includes a basic theme that works on iOS and macOS.
+NotebookFlowKit includes adaptive themes that work across Light Mode and Dark Mode on iOS and macOS.
+
+## Built-In Presets
+
+- `.basic` (default)
+- `.ocean`
+- `.forest`
+- `.warm`
 
 ```swift
-NotebookFlowView(fileName: "starter_flow") { result in
+NotebookFlowView(fileName: "starter_flow", theme: .ocean) { result in
     print(result.answers)
 }
 ```
 
 ## Custom Theme
 
-Create a `NotebookFlowTheme` and pass it to `NotebookFlowView`.
+Create a `NotebookFlowTheme` and pass it to `NotebookFlowView`:
 
 ```swift
 let theme = NotebookFlowTheme(
     accentColor: .green,
-    cornerRadius: 8,
+    cornerRadius: 12,
     spacing: 18
 )
 
@@ -42,15 +49,3 @@ NotebookFlowView(
 - `selectedOptionForegroundColor`
 - `cornerRadius`
 - `spacing`
-
-## Design Notes
-
-The built-in renderer intentionally stays simple:
-
-- readable titles and subtitles
-- native SwiftUI controls
-- accessible buttons
-- clear selection state
-- compact progress indicator
-
-For heavily branded apps, use `NotebookFlowTheme` to align the flow with the rest of your UI.

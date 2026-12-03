@@ -1,16 +1,18 @@
 # Roadmap
 
-NotebookFlowKit is intentionally small in its first version. Future improvements should keep the package lightweight and production-readable.
+NotebookFlowKit keeps its core small, dependency-free, and ergonomic in Xcode.
 
-## Near-Term Ideas
+## Completed Foundations
 
-### JSON Schema
+- Formal JSON Schema (`Schema/notebook-flow.schema.json`)
+- Multiplatform iOS & macOS Demo Xcode App (`Demo/NotebookFlowDemo.xcodeproj`)
+- Apple DocC Documentation Catalog (`NotebookFlowKit.docc`) & SwiftUI `#Preview` macros
+- Built-in theme presets (`.basic`, `.ocean`, `.forest`, `.warm`)
+- `Codable` `FlowResult` for straightforward persistence
 
-Add a formal `schema.json` so users can validate flows before adding them to an app.
+## Future Ideas
 
-### More Input Types
-
-Possible screen types:
+### Additional Screen Types
 
 - `numberInput`
 - `dateInput`
@@ -20,18 +22,14 @@ Possible screen types:
 - `markdown`
 - `review`
 
-### Better Result Metadata
+### Richer Result Metadata
 
-Potential additions to `FlowResult`:
+- completion timestamp
+- elapsed duration
 
-- visited screens
-- skipped screens
-- completion date
-- elapsed time
+### Built-In Persistence Key
 
-### Persistence
-
-Allow flows to resume after app relaunch:
+Allow flows to auto-save and resume mid-journey across app launches:
 
 ```swift
 NotebookFlowView(
@@ -43,18 +41,14 @@ NotebookFlowView(
 )
 ```
 
-### Custom Render Hooks
+### Custom Screen Render Hooks
 
-Allow apps to override rendering for specific screens while still using NotebookFlowKit state management.
-
-### Demo App
-
-Add a small iOS/macOS demo app with screenshots.
+Allow apps to supply custom SwiftUI views for specific screen IDs while keeping `FlowStateManager` routing and answer collection.
 
 ## Guiding Principles
 
 - Keep JSON easy to author from Python and Jupyter.
-- Keep the Swift API small and clear.
+- Keep the Swift API small, `Sendable`-safe, and clear.
 - Avoid external dependencies.
 - Prefer native SwiftUI controls.
 - Keep navigation logic testable outside views.
