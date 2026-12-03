@@ -11,282 +11,259 @@ Single-page reference for every public type, initializer, property, and method i
 ### `NotebookFlowView`
 
 ```swift
-public struct NotebookFlowView: View
+public struct NotebookFlowView: View {
+    public init(
+        fileName: String,
+        bundle: Bundle = .main,
+        initialAnswers: [String: FlowAnswer] = [:],
+        theme: NotebookFlowTheme = .basic,
+        showsProgress: Bool = true,
+        onComplete: @escaping (FlowResult) -> Void
+    )
+
+    public init(
+        flow: NotebookFlow,
+        initialAnswers: [String: FlowAnswer] = [:],
+        theme: NotebookFlowTheme = .basic,
+        showsProgress: Bool = true,
+        onComplete: @escaping (FlowResult) -> Void
+    )
+}
 ```
 
-Native SwiftUI view that renders a `NotebookFlow`, manages back-stack history and step progress, and invokes `onComplete` with a `FlowResult`.
-
-#### Initializers
+### `NotebookFlowAgentView`
 
 ```swift
-// Load a JSON resource from a Bundle (.main by default):
-public init(
-    fileName: String,
-    bundle: Bundle = .main,
-    theme: NotebookFlowTheme = .basic,
-    showsProgress: Bool = true,
-    onComplete: @escaping (FlowResult) -> Void
-)
+public struct NotebookFlowAgentView: View {
+    public static let defaultSuggestions: [String]
 
-// Render an in-memory NotebookFlow (automatically reloads if `flow` changes):
-public init(
-    flow: NotebookFlow,
-    theme: NotebookFlowTheme = .basic,
-    showsProgress: Bool = true,
-    onComplete: @escaping (FlowResult) -> Void
-)
+    public init(
+        agent: NotebookFlowAgent = NotebookFlowAgent(),
+        initialPrompt: String = "",
+        suggestions: [String] = NotebookFlowAgentView.defaultSuggestions,
+        onComplete: @escaping (FlowAgentSessionResult) -> Void = { _ in }
+    )
+}
 ```
-
----
 
 ### `NotebookFlowTheme`
 
 ```swift
-public struct NotebookFlowTheme: Equatable, Sendable
-```
+public struct NotebookFlowTheme: Equatable, Sendable {
+    public static let basic: NotebookFlowTheme
+    public static let ocean: NotebookFlowTheme
+    public static let forest: NotebookFlowTheme
+    public static let warm: NotebookFlowTheme
 
-Visual customization model for `NotebookFlowView`.
-
-#### Presets
-
-- `NotebookFlowTheme.basic` — Adaptive system colors (default)
-- `NotebookFlowTheme.ocean` — Ocean-blue accent (`12pt` corner radius)
-- `NotebookFlowTheme.forest` — Forest-green accent (`12pt` corner radius)
-- `NotebookFlowTheme.warm` — Warm terracotta accent (`14pt` corner radius)
-
-#### Initializer & Properties
-
-```swift
-public init(
-    backgroundColor: Color? = nil,
-    foregroundColor: Color = Color.primary,
-    secondaryForegroundColor: Color = Color.secondary,
-    accentColor: Color = Color(red: 0, green: 0.48, blue: 1),
-    optionBackgroundColor: Color? = nil,
-    optionBorderColor: Color = Color.gray.opacity(0.2),
-    selectedOptionBackgroundColor: Color = Color(red: 0, green: 0.48, blue: 1).opacity(0.12),
-    selectedOptionForegroundColor: Color = Color.primary,
-    cornerRadius: CGFloat = 8,
-    spacing: CGFloat = 16
-)
-```
-
----
-
-## Flow Models & Results
-
-### `NotebookFlow`
-
-```swift
-public struct NotebookFlow: Codable, Equatable, Sendable {
-    public let name: String
-    public let screens: [FlowScreen]
-
-    public init(name: String, screens: [FlowScreen])
-    public func validate() throws
+    public init(
+        backgroundColor: Color? = nil,
+        foregroundColor: Color = Color.primary,
+        secondaryForegroundColor: Color = Color.secondary,
+        accentColor: Color = Color(red: 0, green: 0.48, blue: 1),
+        optionBackgroundColor: Color? = nil,
+        optionBorderColor: Color = Color.gray.opacity(0.2),
+        selectedOptionBackgroundColor: Color = Color(red: 0, green: 0.48, blue: 1).opacity(0.12),
+        selectedOptionForegroundColor: Color = Color.primary,
+        cornerRadius: CGFloat = 8,
+        spacing: CGFloat = 16
+    )
 }
 ```
 
 ---
 
-### `FlowScreen`
+## Flow Agent & Inference Engine
+
+### `NotebookFlowAgent`
 
 ```swift
-public struct FlowScreen: Codable, Equatable, Identifiable, Sendable {
+public struct NotebookFlowAgent: Sendable {
+    public init(
+        llmProvider: (any NotebookFlowLLMProvider)? = nil,
+        coreMLPredictor: any NotebookFlowCoreMLPredictor = OnDeviceFlowDomainClassifier(),
+        tools: [any NotebookFlowAgentTool] = [FlowCatalogAdvisorTool()],
+        preferAppleFoundationModels: Bool = true,
+        maxRepairAttempts: Int = 1
+    )
+
+    public func infer(from userRequest: String) async throws -> FlowAgentInference
+    public func planFlow(for userRequest: String) async throws -> FlowAgentPlan
+    public func inferOutcome(from result: FlowResult, plan: FlowAgentPlan? = nil) async -> FlowOutcomeInsight
+}
+```
+
+### `FlowAgentInference`, `FlowAgentPlan`, `FlowOutcomeInsight` & `FlowAgentSessionResult`
+
+```swift
+public struct FlowAgentInference: Codable, Equatable, Sendable {
+    public let userRequest: String
+    public let inferredIntent: String
+    public let domain: FlowDomain
+    public let domainConfidence: Double
+    public let domainProbabilities: [String: Double]
+    public let suggestedTone: String
+    public let requiresBranching: Bool
+    public let estimatedScreenCount: Int
+    public let recommendedThemeName: String
+    public let extractedContext: [String: String]
+    public let extractedAnswers: [String: FlowAnswer]
+    public let keyAssumptions: [String]
+    public let activeBackend: String
+    public var recommendedTheme: NotebookFlowTheme { get }
+}
+
+public struct FlowAgentPlan: Codable, Equatable, Sendable {
+    public let inference: FlowAgentInference
+    public let flow: NotebookFlow
+    public let reasoningTrace: [FlowAgentStep]
+}
+
+public struct FlowOutcomeInsight: Codable, Equatable, Sendable {
+    public let headline: String
+    public let predictedSegment: String
+    public let summary: String
+    public let confidence: Double
+    public let recommendedActions: [String]
+}
+
+public struct FlowAgentSessionResult: Codable, Equatable, Sendable {
+    public let plan: FlowAgentPlan
+    public let flowResult: FlowResult
+    public let outcome: FlowOutcomeInsight
+}
+```
+
+### `NotebookFlowAgentTool` & `FlowAgentStep`
+
+```swift
+public protocol NotebookFlowAgentTool: Sendable {
+    var name: String { get }
+    var description: String { get }
+    func shouldInvoke(for request: String, domain: FlowDomain) -> Bool
+    func execute(query: String, domain: FlowDomain) async throws -> String
+}
+
+public struct FlowCatalogAdvisorTool: NotebookFlowAgentTool {
+    public init()
+}
+
+public struct FlowAgentStep: Codable, Equatable, Identifiable, Sendable {
     public let id: String
-    public let type: FlowScreenType
+    public let kind: FlowAgentStepKind
     public let title: String
-    public let subtitle: String?
-    public let options: [String]
-    public let placeholder: String?
-    public let next: String?
-    public let routes: [String: String]
-    public let required: Bool
-
-    public init(
-        id: String,
-        type: FlowScreenType,
-        title: String,
-        subtitle: String? = nil,
-        options: [String] = [],
-        placeholder: String? = nil,
-        next: String? = nil,
-        routes: [String: String] = [:],
-        required: Bool? = nil
-    )
-
-    public func nextScreenID(for answer: FlowAnswer?) -> String?
+    public let detail: String
 }
 ```
 
 ---
 
-### `FlowScreenType`
+## Apple Foundation Models Integration
+
+### `NotebookFlowFoundationModel` & `FoundationModelAvailability`
 
 ```swift
-public enum FlowScreenType: String, Codable, Equatable, CaseIterable, Sendable {
-    case text
-    case choice
-    case multiChoice
-    case input
-    case completion
+public enum FoundationModelAvailability: Equatable, Sendable {
+    case available
+    case deviceNotEligible
+    case appleIntelligenceNotEnabled
+    case modelNotReady
+    case unsupportedOS
+    case unavailable(String)
+
+    public var isAvailable: Bool { get }
+    public var statusDescription: String { get }
+}
+
+public enum NotebookFlowFoundationModel {
+    public static var currentAvailability: FoundationModelAvailability { get }
 }
 ```
 
----
-
-### `FlowAnswer`
+### `AppleFoundationModelProvider`, `AppleFoundationModelFlowSynthesizer` & `AdaptiveFlowLLMProvider`
 
 ```swift
-public enum FlowAnswer: Codable, Equatable, Sendable, CustomStringConvertible {
-    case text(String)
-    case choice(String)
-    case choices([String])
-
-    public var description: String { get }
-    public var stringValue: String? { get }
-    public var arrayValue: [String]? { get }
+@available(iOS 26.0, macOS 26.0, *)
+public struct AppleFoundationModelProvider: NotebookFlowLLMProvider, Sendable {
+    public init(systemInstructions: String = "...")
+    public func generate(prompt: String) async throws -> String
 }
-```
 
----
-
-### `FlowResult`
-
-```swift
-public struct FlowResult: Codable, Equatable, Sendable {
-    public let flowName: String
-    public let answers: [String: FlowAnswer]
-
-    public init(flowName: String, answers: [String: FlowAnswer])
-
-    public func text(_ screenID: String) -> String?
-    public func choice(_ screenID: String) -> String?
-    public func choices(_ screenID: String) -> [String]
-}
-```
-
----
-
-## Loading & Validation
-
-### `NotebookFlowLoader`
-
-```swift
-public struct NotebookFlowLoader: Sendable {
+@available(iOS 26.0, macOS 26.0, *)
+public struct AppleFoundationModelFlowSynthesizer: Sendable {
     public init()
+    public func synthesizePlan(for userRequest: String, domain: FlowDomain, toolContext: String = "") async throws -> GenerableAgentPlanBlueprint
+    public func synthesizeOutcome(from result: FlowResult, originalIntent: String) async throws -> GenerableOutcomeBlueprint
+}
 
-    public func load(named fileName: String, bundle: Bundle = .main) throws -> NotebookFlow
-    public func load(from url: URL) throws -> NotebookFlow
-    public func decode(jsonString: String) throws -> NotebookFlow
-    public func decode(_ data: Data) throws -> NotebookFlow
+public struct AdaptiveFlowLLMProvider: NotebookFlowLLMProvider, Sendable {
+    public init(fallback fallbackProvider: any NotebookFlowLLMProvider)
+    public func generate(prompt: String) async throws -> String
 }
 ```
 
 ---
 
-### `NotebookFlowError`
+## Core ML Integration
+
+### `FlowDomain`, `CoreMLFeatureInput` & `CoreMLFlowPrediction`
 
 ```swift
-public enum NotebookFlowError: Error, Equatable, LocalizedError, Sendable {
-    case emptyFlow
-    case duplicateScreenID(String)
-    case missingNextScreen(from: String, next: String)
-    case missingOptions(screenID: String)
-    case fileNotFound(String)
+public enum FlowDomain: String, Codable, Equatable, CaseIterable, Sendable {
+    case onboarding, survey, quiz, setupWizard, learning, wellness, productivity
+    public var displayTitle: String { get }
+    public var suggestedTheme: NotebookFlowTheme { get }
+}
+
+public enum CoreMLFeatureInput: Codable, Equatable, Sendable {
+    case string(String)
+    case int(Int64)
+    case double(Double)
+    case bool(Bool)
+    case doubleArray([Double])
+}
+
+public struct CoreMLFlowPrediction: Codable, Equatable, Sendable {
+    public let label: String
+    public let probabilities: [String: Double]
+    public let confidence: Double
+    public let engineName: String
 }
 ```
 
----
-
-## Navigation & State Management
-
-### `FlowStateManager`
+### `NotebookFlowCoreMLPredictor`, `NotebookFlowCoreMLRunner`, `OnDeviceFlowDomainClassifier` & `CoreMLRouteResolver`
 
 ```swift
-@MainActor
-public final class FlowStateManager: ObservableObject {
-    public private(set) var flow: NotebookFlow
-    @Published public private(set) var currentScreen: FlowScreen?
-    @Published public private(set) var answers: [String: FlowAnswer]
-    @Published public private(set) var isCompleted: Bool
-
-    public init(flow: NotebookFlow, answers: [String: FlowAnswer] = [:])
-
-    public var canGoBack: Bool { get }
-    public var canAdvance: Bool { get }
-    public var currentStepIndex: Int { get }
-    public var totalScreens: Int { get }
-    public var progressFraction: Double { get }
-    public var visitedScreenIDs: [String] { get }
-
-    public func setText(_ value: String, for screenID: String)
-    public func selectChoice(_ option: String, for screenID: String)
-    public func toggleChoice(_ option: String, for screenID: String)
-    public func answer(for screenID: String) -> FlowAnswer?
-
-    public func reset(answers: [String: FlowAnswer] = [:])
-    public func load(_ newFlow: NotebookFlow, answers: [String: FlowAnswer] = [:])
-
-    @discardableResult public func goBack() -> FlowScreen?
-    @discardableResult public func advance() -> FlowNavigationEvent
-    public func completionResult() -> FlowResult
+public protocol NotebookFlowCoreMLPredictor: Sendable {
+    func predict(text: String) async throws -> CoreMLFlowPrediction
+    func predict(features: [String: CoreMLFeatureInput]) async throws -> CoreMLFlowPrediction
+    func predict(result: FlowResult) async throws -> CoreMLFlowPrediction
 }
-```
 
-### `FlowNavigationEvent`
-
-```swift
-public enum FlowNavigationEvent: Equatable, Sendable {
-    case advanced(to: FlowScreen)
-    case completed(FlowResult)
-    case blocked
-    case failed(NotebookFlowError)
+public actor NotebookFlowCoreMLRunner: NotebookFlowCoreMLPredictor {
+    public init(modelURL: URL, textInputFeatureName: String = "text", labelOutputFeatureName: String? = nil, probabilitiesOutputFeatureName: String? = nil)
+    public init(modelName: String, bundle: Bundle = .main, textInputFeatureName: String = "text", labelOutputFeatureName: String? = nil, probabilitiesOutputFeatureName: String? = nil) throws
 }
-```
 
----
-
-## AI Flow Generation
-
-### `NotebookFlowLLMProvider`
-
-```swift
-public protocol NotebookFlowLLMProvider: Sendable {
-    func generate(prompt: String) async throws -> String
-}
-```
-
-### `NotebookFlowPromptBuilder`
-
-```swift
-public struct NotebookFlowPromptBuilder: Sendable {
+public struct OnDeviceFlowDomainClassifier: NotebookFlowCoreMLPredictor, Sendable {
     public init()
-    public var schemaInstruction: String { get }
-    public func buildPrompt(from userPrompt: String) -> String
+    public func classifyDomain(for text: String) async -> (domain: FlowDomain, prediction: CoreMLFlowPrediction)
+}
+
+public struct CoreMLRouteResolver: Sendable {
+    public init(predictor: any NotebookFlowCoreMLPredictor = OnDeviceFlowDomainClassifier(), minimumConfidence: Double = 0.35)
+    public func resolveNextScreenID(for screen: FlowScreen, answer: FlowAnswer?) async -> String?
 }
 ```
 
-### `NotebookFlowAIGenerator`
+---
 
-```swift
-public struct NotebookFlowAIGenerator: Sendable {
-    public init(
-        provider: any NotebookFlowLLMProvider,
-        promptBuilder: NotebookFlowPromptBuilder = NotebookFlowPromptBuilder()
-    )
+## Core Flow Models, Loading & State
 
-    public func generateFlow(from userPrompt: String) async throws -> NotebookFlow
-}
-```
-
-### `NotebookFlowAIError`
-
-```swift
-public enum NotebookFlowAIError: Error, Equatable, LocalizedError, Sendable {
-    case invalidJSON
-    case validationFailed
-    case providerFailed
-    case emptyResponse
-}
-```
+- **`NotebookFlow`**: `init(name:screens:)`, `validate()`
+- **`FlowScreen`**: `init(id:type:title:subtitle:options:placeholder:next:routes:required:)`, `nextScreenID(for:)`
+- **`FlowScreenType`**: `.text`, `.choice`, `.multiChoice`, `.input`, `.completion`
+- **`FlowAnswer`**: `.text(String)`, `.choice(String)`, `.choices([String])`
+- **`FlowResult`**: `flowName`, `answers`, `text(_:)`, `choice(_:)`, `choices(_:)` (`Codable`)
+- **`NotebookFlowLoader`**: `load(named:bundle:)`, `load(from:)`, `decode(jsonString:)`, `decode(_:)`
+- **`FlowStateManager`**: `currentScreen`, `answers`, `isCompleted`, `canGoBack`, `canAdvance`, `progressFraction`, `visitedScreenIDs`, `setText(_:for:)`, `selectChoice(_:for:)`, `toggleChoice(_:for:)`, `reset(answers:)`, `load(_:answers:)`, `goBack()`, `advance()`, `completionResult()`
+- **`NotebookFlowAIGenerator`**: `init(provider:promptBuilder:)`, `.appleFoundationModels(promptBuilder:)`, `.adaptive(fallback:promptBuilder:)`, `generateFlow(from:)`

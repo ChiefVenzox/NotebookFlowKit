@@ -20,6 +20,7 @@ public struct NotebookFlowView: View {
     @StateObject private var manager: FlowStateManager
 
     private let sourceFlow: NotebookFlow
+    private let initialAnswers: [String: FlowAnswer]
     private let theme: NotebookFlowTheme
     private let showsProgress: Bool
     private let loadError: Error?
@@ -30,12 +31,14 @@ public struct NotebookFlowView: View {
     /// - Parameters:
     ///   - fileName: JSON resource name, with or without `.json` (for example, `"starter_flow"`).
     ///   - bundle: Bundle containing the JSON file (`.main` by default).
+    ///   - initialAnswers: Optional pre-populated answers keyed by screen ID.
     ///   - theme: Visual styling configuration (`.basic` by default).
     ///   - showsProgress: Whether to show the step progress bar at the top of the flow.
     ///   - onComplete: Closure invoked with a ``FlowResult`` when the user finishes the flow.
     public init(
         fileName: String,
         bundle: Bundle = .main,
+        initialAnswers: [String: FlowAnswer] = [:],
         theme: NotebookFlowTheme = .basic,
         showsProgress: Bool = true,
         onComplete: @escaping (FlowResult) -> Void
@@ -46,7 +49,7 @@ public struct NotebookFlowView: View {
 
         switch loadResult {
         case .success(let flow):
-            _manager = StateObject(wrappedValue: FlowStateManager(flow: flow))
+            _manager = StateObject(wrappedValue: FlowStateManager(flow: flow, answers: initialAnswers))
             sourceFlow = flow
             loadError = nil
         case .failure(let error):
@@ -56,6 +59,7 @@ public struct NotebookFlowView: View {
             loadError = error
         }
 
+        self.initialAnswers = initialAnswers
         self.theme = theme
         self.showsProgress = showsProgress
         self.onComplete = onComplete
@@ -68,17 +72,20 @@ public struct NotebookFlowView: View {
     ///
     /// - Parameters:
     ///   - flow: Validated ``NotebookFlow`` value to present.
+    ///   - initialAnswers: Optional pre-populated answers keyed by screen ID (for example, answers inferred by ``NotebookFlowAgent``).
     ///   - theme: Visual styling configuration (`.basic` by default).
     ///   - showsProgress: Whether to show the step progress bar at the top of the flow.
     ///   - onComplete: Closure invoked with a ``FlowResult`` when the user finishes the flow.
     public init(
         flow: NotebookFlow,
+        initialAnswers: [String: FlowAnswer] = [:],
         theme: NotebookFlowTheme = .basic,
         showsProgress: Bool = true,
         onComplete: @escaping (FlowResult) -> Void
     ) {
-        _manager = StateObject(wrappedValue: FlowStateManager(flow: flow))
+        _manager = StateObject(wrappedValue: FlowStateManager(flow: flow, answers: initialAnswers))
         self.sourceFlow = flow
+        self.initialAnswers = initialAnswers
         self.theme = theme
         self.showsProgress = showsProgress
         self.loadError = nil
@@ -87,16 +94,17 @@ public struct NotebookFlowView: View {
 
     public var body: some View {
         let stateManager = manager
+        let seededAnswers = initialAnswers
         if #available(iOS 17.0, macOS 14.0, *) {
             mainContent.onChange(of: sourceFlow) { _, updatedFlow in
                 Task { @MainActor in
-                    stateManager.load(updatedFlow)
+                    stateManager.load(updatedFlow, answers: seededAnswers)
                 }
             }
         } else {
             mainContent.onChange(of: sourceFlow) { updatedFlow in
                 Task { @MainActor in
-                    stateManager.load(updatedFlow)
+                    stateManager.load(updatedFlow, answers: seededAnswers)
                 }
             }
         }

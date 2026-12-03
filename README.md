@@ -2,13 +2,24 @@
 
 [![Swift 5.9+](https://img.shields.io/badge/Swift-5.9%2B%20%7C%206.0-orange.svg)](https://swift.org)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS%2016%2B%20%7C%20macOS%2013%2B-blue.svg)](Package.swift)
+[![On-Device Intelligence](https://img.shields.io/badge/Apple%20Intelligence-FoundationModels%20%2B%20CoreML-purple.svg)](Docs/Foundation-Models-and-CoreML.md)
 [![Swift Package Manager](https://img.shields.io/badge/SPM-Compatible-brightgreen.svg)](Package.swift)
 [![CI](https://github.com/ChiefVenzox/NotebookFlowKit/actions/workflows/ci.yml/badge.svg)](https://github.com/ChiefVenzox/NotebookFlowKit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
 
-**NotebookFlowKit** is a zero-dependency Swift Package for rendering JSON-defined **onboarding, survey, quiz, setup wizard, and learning flows** as native SwiftUI screens on iOS and macOS.
+**NotebookFlowKit** is a zero-dependency Swift Package for rendering JSON-defined and agent-synthesized **onboarding, survey, quiz, setup wizard, and learning flows** as native SwiftUI screens—powered by **Core ML**, **Apple Foundation Models (`FoundationModels`)**, and an autonomous **Flow Agent & Inference Engine**.
 
-Author a flow in Python, Jupyter, plain JSON, or through any LLM—drop it into Xcode, and render a complete multi-step SwiftUI journey with built-in validation, conditional branching, theming, and typed answer collection.
+Author a flow in Python, Jupyter, plain JSON, or simply let users describe what they want in natural language while `NotebookFlowAgent` infers intent, classifies domains via Core ML, synthesizes an adaptive SwiftUI flow, and deduces personalized post-completion insights.
+
+---
+
+## Key Capabilities
+
+- **Flow Agent & Inference Engine (`NotebookFlowAgent` & `NotebookFlowAgentView`)**: Users state what they want in natural language; the agent extracts preferences, classifies domain probabilities with Core ML, consults registered tools (`NotebookFlowAgentTool`), synthesizes a validated branching flow, and deduces post-completion segments & recommended actions (`FlowOutcomeInsight`).
+- **Native Apple `FoundationModels` Support**: Uses `SystemLanguageModel.default`, `LanguageModelSession`, and `@Generable` / `@Guide` constrained decoding on iOS 26+ & macOS 26+—with automatic graceful fallback (`AdaptiveFlowLLMProvider` & on-device planner) on older OS versions and simulators.
+- **Native Core ML Integration**: Includes a Swift 6 `Sendable` actor (`NotebookFlowCoreMLRunner`) for custom `.mlmodelc` / `.mlpackage` text and tabular classifiers, a zero-setup `OnDeviceFlowDomainClassifier` (`MLMultiArray` + `NLEmbedding`), and `CoreMLRouteResolver` for routing freeform `.input` answers.
+- **Jupyter & Python Authoring**: Fluent Python builder ([`Python/notebook_flow.py`](Python/notebook_flow.py)) with structural validation, Jupyter Markdown table previews, and Draft 2020-12 JSON Schema ([`notebook-flow.schema.json`](Schema/notebook-flow.schema.json)).
+- **Zero External Dependencies**: Pure Apple system frameworks (`Foundation`, `SwiftUI`, `CoreML`, `NaturalLanguage`, and `FoundationModels` where available).
 
 ---
 
@@ -21,8 +32,8 @@ git clone https://github.com/ChiefVenzox/NotebookFlowKit.git
 cd NotebookFlowKit
 ```
 
-1. **Run the iOS & macOS Demo App (`⌘R`)**: Open [`Demo/NotebookFlowDemo.xcodeproj`](Demo/NotebookFlowDemo.xcodeproj), choose **My Mac** or any **iPhone Simulator**, and press **`⌘R`**—no signing team setup required. Explore the **Flow Gallery**, **Live JSON Lab**, and **AI Flow Studio**.
-2. **Interact with Xcode Canvas Previews**: Open [`Package.swift`](Package.swift) in Xcode and view [`Sources/NotebookFlowKit/NotebookFlowView.swift`](Sources/NotebookFlowKit/NotebookFlowView.swift) in the Canvas (`⌥⌘↩`).
+1. **Run the iOS & macOS Demo App (`⌘R`)**: Open [`Demo/NotebookFlowDemo.xcodeproj`](Demo/NotebookFlowDemo.xcodeproj), choose **My Mac** or any **iPhone Simulator**, and press **`⌘R`**—no signing team setup required. Explore **Flow Agent**, **Gallery**, **JSON Lab**, and **Models & ML**.
+2. **Interact with Xcode Canvas Previews**: Open [`Package.swift`](Package.swift) in Xcode and view [`NotebookFlowView.swift`](Sources/NotebookFlowKit/NotebookFlowView.swift) or [`NotebookFlowAgentView.swift`](Sources/NotebookFlowKit/NotebookFlowAgentView.swift) in the Canvas (`⌥⌘↩`).
 3. **Read Offline Apple DocC Docs (`⌃⇧⌘D`)**: Press **`⌃⇧⌘D`** (**Product > Build Documentation**) in Xcode to open the full `NotebookFlowKit` documentation catalog, or **Option-click (`⌥`-click)** any symbol for inline Quick Help.
 
 ---
@@ -34,16 +45,18 @@ Everything you need is organized under [`Docs/`](Docs/README.md) as well as insi
 | Guide | Topics Covered |
 | --- | --- |
 | **[Getting Started & Xcode Guide](Docs/Getting-Started-Xcode.md)** | Running the Demo app, Xcode Canvas `#Preview`s, DocC (`⌃⇧⌘D`), SPM installation, and bundle setup |
+| **[Flow Agent & Intent Inference](Docs/Flow-Agent-and-Inference.md)** | `NotebookFlowAgent`, `NotebookFlowAgentView`, structured intent extraction, custom tools, self-repair, and `FlowOutcomeInsight` |
+| **[Apple Foundation Models & Core ML](Docs/Foundation-Models-and-CoreML.md)** | `@Generable` guided generation, `AppleFoundationModelProvider`, `NotebookFlowCoreMLRunner`, `OnDeviceFlowDomainClassifier`, and `CoreMLRouteResolver` |
 | **[JSON Flow Format & Schema](Docs/JSON-Flow-Format.md)** | Screen fields, all 5 screen types + aliases, validation rules, and IDE autocomplete with [`notebook-flow.schema.json`](Schema/notebook-flow.schema.json) |
-| **[SwiftUI Usage & Recipes](Docs/SwiftUI-Usage.md)** | `@AppStorage` onboarding sheets, `Bundle.module`, dynamic flow reloading, `Codable` `FlowResult`, and custom UIs |
+| **[SwiftUI Usage & Recipes](Docs/SwiftUI-Usage.md)** | `@AppStorage` onboarding sheets, `Bundle.module`, `initialAnswers`, `Codable` `FlowResult`, and custom UIs |
 | **[Conditional Navigation](Docs/Conditional-Navigation.md)** | Linear routing vs. answer-based branching (`choice`, `multiChoice`, `input`) and back-stack history |
 | **[Theming & Styling](Docs/Theming.md)** | Built-in presets (`.basic`, `.ocean`, `.forest`, `.warm`) and custom `NotebookFlowTheme` branding |
-| **[AI-Generated Flows](Docs/AI-Generated-Flows.md)** | Connecting OpenAI, Anthropic, Gemini, or Ollama via `NotebookFlowLLMProvider` & `NotebookFlowAIGenerator` |
+| **[AI-Generated Flows (Cloud & Custom LLMs)](Docs/AI-Generated-Flows.md)** | Connecting OpenAI, Anthropic, Gemini, or Ollama via `NotebookFlowLLMProvider` & `NotebookFlowAIGenerator` |
 | **[Python & Jupyter Helper](Docs/Python-Jupyter-Helper.md)** | Fluent Python builder ([`Python/notebook_flow.py`](Python/notebook_flow.py)) and starter notebook ([`notebook_flow_quickstart.ipynb`](Examples/notebook_flow_quickstart.ipynb)) |
 | **[Complete API Reference](Docs/API-Reference.md)** | Every public Swift & Python type, initializer, property, method, and error enum |
-| **[Architecture Overview](Docs/Architecture.md)** | End-to-end data flow diagram, module responsibilities, and Swift 6 `Sendable` / `@MainActor` design |
-| **[Testing Guide](Docs/Testing.md)** | Running `swift test`, Xcode `⌘U`, headless `FlowStateManager` tests, and Python unit tests |
-| **[Troubleshooting & FAQ](Docs/Troubleshooting-and-FAQ.md)** | Fixing missing bundle files, optional vs. required inputs, SPM rules, and flow resets |
+| **[Architecture Overview](Docs/Architecture.md)** | End-to-end data flow diagram, agent pipeline, and Swift 6 `Sendable` / `@MainActor` design |
+| **[Testing Guide](Docs/Testing.md)** | Running `swift test`, Xcode `⌘U`, headless `FlowStateManager` & agent tests, and Python unit tests |
+| **[Troubleshooting & FAQ](Docs/Troubleshooting-and-FAQ.md)** | Fixing missing bundle files, Apple Intelligence availability states, SPM rules, and flow resets |
 
 ---
 
@@ -77,57 +90,60 @@ targets: [
 
 ## Quick Start
 
-### 1. Define a Flow (`starter_flow.json`)
+### 1. Natural-Language Flow Agent (`NotebookFlowAgentView` & `NotebookFlowAgent`)
 
-Add `starter_flow.json` to your app target (ensure your app target is checked under **Target Membership** in Xcode):
+Let users state what they want in plain English—the agent infers their intent, synthesizes a personalized flow, and deduces outcome recommendations:
 
-```json
-{
-  "$schema": "https://raw.githubusercontent.com/ChiefVenzox/NotebookFlowKit/main/Schema/notebook-flow.schema.json",
-  "name": "StarterFlow",
-  "screens": [
-    {
-      "id": "welcome",
-      "type": "text",
-      "title": "Welcome",
-      "subtitle": "Let's personalize your app",
-      "next": "goal"
-    },
-    {
-      "id": "goal",
-      "type": "choice",
-      "title": "What is your goal?",
-      "options": ["Focus", "Fitness", "Learning"],
-      "next": {
-        "Fitness": "fitness_setup",
-        "default": "name"
-      }
-    },
-    {
-      "id": "fitness_setup",
-      "type": "text",
-      "title": "Movement Reminders",
-      "subtitle": "We'll schedule short active breaks throughout your day.",
-      "next": "name"
-    },
-    {
-      "id": "name",
-      "type": "input",
-      "title": "What should we call you?",
-      "placeholder": "Your name",
-      "next": "done"
-    },
-    {
-      "id": "done",
-      "type": "completion",
-      "title": "You're ready",
-      "subtitle": "Your setup is complete"
+```swift
+import SwiftUI
+import NotebookFlowKit
+
+struct SmartOnboardingView: View {
+    var body: some View {
+        NotebookFlowAgentView { session in
+            print("Inferred Intent:", session.plan.inference.inferredIntent)
+            print("Core ML Domain:", session.plan.inference.domain.displayTitle)
+            print("Predicted Segment:", session.outcome.predictedSegment)
+            print("Next Actions:", session.outcome.recommendedActions)
+        }
     }
-  ]
 }
 ```
 
-### 2. Render in SwiftUI
+Or run inference and planning programmatically:
+
+```swift
+let agent = NotebookFlowAgent()
+let plan = try await agent.planFlow(
+    for: "I want a 15-minute daily SwiftUI and Python study plan for an intermediate developer named Deniz."
+)
+// plan.inference.domain == .learning
+// plan.inference.extractedAnswers["level"] == .choice("Intermediate")
+```
+
+### 2. Apple Foundation Models & Core ML
+
+```swift
+// Check on-device Apple Intelligence availability (iOS 26+ / macOS 26+):
+if #available(iOS 26.0, macOS 26.0, *),
+   NotebookFlowFoundationModel.currentAvailability.isAvailable {
+    let generator = NotebookFlowAIGenerator.appleFoundationModels()
+    let flow = try await generator.generateFlow(from: "Create a 4-step mindfulness check-in.")
+}
+
+// Classify prompts or FlowResult payloads with Core ML:
+let classifier = OnDeviceFlowDomainClassifier()
+let prediction = try await classifier.predict(text: "Customer NPS satisfaction questionnaire")
+// prediction.label == "survey"
+
+// Or load your own Create ML / Core ML .mlmodelc bundle resource:
+let customModel = try NotebookFlowCoreMLRunner(modelName: "ChurnClassifier", bundle: .main)
+let score = try await customModel.predict(result: completedFlowResult)
+```
+
+### 3. Static JSON Flow (`starter_flow.json`)
+
+Add `starter_flow.json` to your app target and render with `NotebookFlowView`:
 
 ```swift
 import SwiftUI
@@ -136,36 +152,14 @@ import NotebookFlowKit
 struct OnboardingView: View {
     var body: some View {
         NotebookFlowView(fileName: "starter_flow", theme: .ocean) { result in
-            let goal = result.choice("goal")
-            let name = result.text("name")
-            print("Goal: \(goal ?? "None"), Name: \(name ?? "Guest")")
+            print("Goal:", result.choice("goal") ?? "None")
+            print("Name:", result.text("name") ?? "Guest")
         }
     }
 }
 ```
 
-You can also build flows directly in Swift without JSON:
-
-```swift
-let flow = NotebookFlow(
-    name: "QuickFlow",
-    screens: [
-        FlowScreen(id: "welcome", type: .text, title: "Welcome", next: "topics"),
-        FlowScreen(id: "topics", type: .multiChoice, title: "Pick topics", options: ["SwiftUI", "Python"], next: "done"),
-        FlowScreen(id: "done", type: .completion, title: "All set!")
-    ]
-)
-
-NotebookFlowView(flow: flow, theme: .forest, showsProgress: true) { result in
-    print(result.choices("topics"))
-}
-```
-
----
-
-## Authoring from Python & Jupyter
-
-Use [`Python/notebook_flow.py`](Python/notebook_flow.py) (or open [`Examples/notebook_flow_quickstart.ipynb`](Examples/notebook_flow_quickstart.ipynb)):
+### 4. Python & Jupyter Export
 
 ```python
 from notebook_flow import NotebookFlow
@@ -178,26 +172,7 @@ flow = (
     .completion("done", title="You're ready", subtitle="Your setup is complete")
 )
 
-flow.export("starter_flow.json")  # Validates all IDs and routes automatically before writing
-```
-
----
-
-## AI-Generated Flows (Provider-Agnostic)
-
-Connect any LLM client by conforming to `NotebookFlowLLMProvider`—no third-party AI SDK required:
-
-```swift
-struct MyLLMProvider: NotebookFlowLLMProvider {
-    func generate(prompt: String) async throws -> String {
-        // Call OpenAI, Anthropic, Gemini, Apple Foundation Models, or Ollama
-    }
-}
-
-let generator = NotebookFlowAIGenerator(provider: MyLLMProvider())
-let flow = try await generator.generateFlow(
-    from: "Create a short onboarding flow for a personal productivity app."
-)
+flow.export("starter_flow.json")
 ```
 
 ---
@@ -207,11 +182,21 @@ let flow = try await generator.generateFlow(
 ```text
 NotebookFlowKit/
 ├── Package.swift                              # Swift Package manifest (iOS 16+, macOS 13+)
-├── Sources/NotebookFlowKit/                   # Core library + Xcode #Preview macros
+├── Sources/NotebookFlowKit/
+│   ├── NotebookFlow.swift                     # Core Codable flow, screen, answer, and result models
+│   ├── NotebookFlowLoader.swift               # Bundle/JSON loader & graph validator
+│   ├── FlowStateManager.swift                 # @MainActor navigation & back-stack engine
+│   ├── NotebookFlowView.swift                 # Adaptive SwiftUI renderer + Xcode #Preview macros
+│   ├── NotebookFlowTheme.swift                # Built-in presets (.basic, .ocean, .forest, .warm)
+│   ├── NotebookFlowCoreML.swift               # Core ML actor runner, classifier, and route resolver
+│   ├── NotebookFlowFoundationModels.swift     # Apple FoundationModels (@Generable & LanguageModelSession)
+│   ├── NotebookFlowAgent.swift                # Multi-stage reasoning, tool-calling & inference agent
+│   ├── NotebookFlowAgentView.swift            # Interactive SwiftUI agent view
+│   ├── NotebookFlowAI.swift                   # Provider-agnostic LLM interface & JSON cleaner
 │   └── NotebookFlowKit.docc/                  # Native Apple DocC documentation catalog
 ├── Demo/
 │   ├── NotebookFlowDemo.xcodeproj             # Ready-to-run iOS & macOS demo app (Cmd+R)
-│   └── NotebookFlowDemo/                      # Gallery, Live JSON Lab, and AI Studio
+│   └── NotebookFlowDemo/                      # Flow Agent, Gallery, JSON Lab & Models/ML Studio
 ├── Docs/                                      # Full Markdown documentation suite
 ├── Schema/notebook-flow.schema.json           # JSON Schema (Draft 2020-12) for IDE autocomplete
 ├── Python/                                    # Fluent Python/Jupyter helper + unit tests

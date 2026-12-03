@@ -5,20 +5,24 @@ All notable changes to **NotebookFlowKit** are documented in this file.
 ## [Unreleased]
 
 ### Added
-- **Interactive Multiplatform Xcode Demo App** (`Demo/NotebookFlowDemo.xcodeproj`) for iOS 16+ and macOS 13+ featuring Flow Gallery, Live JSON Lab, and AI Flow Studio with zero code-signing setup required.
+- **Flow Agent & Intent Inference Engine (`NotebookFlowAgent` & `NotebookFlowAgentView`)**:
+  - 4-stage reasoning pipeline (perception & signal extraction → Core ML domain classification → `NotebookFlowAgentTool` consultation → flow synthesis & structural validation with automatic LLM self-repair).
+  - Structured `FlowAgentInference`, `FlowAgentPlan`, auditable `FlowAgentStep` traces, and post-completion `FlowOutcomeInsight` deduction (`inferOutcome(from:plan:)`).
+  - Drop-in `NotebookFlowAgentView` SwiftUI experience and dedicated **Flow Agent** tab in `NotebookFlowDemo`.
+- **Native Apple `FoundationModels` Integration (`NotebookFlowFoundationModels.swift`)**:
+  - Runtime availability inspection via `NotebookFlowFoundationModel.currentAvailability` (`FoundationModelAvailability`).
+  - `AppleFoundationModelProvider` (`LanguageModelSession`), `@Generable` / `@Guide` constrained decoding (`AppleFoundationModelFlowSynthesizer`), and `AdaptiveFlowLLMProvider` automatic fallback.
+- **Native Core ML Integration (`NotebookFlowCoreML.swift`)**:
+  - Swift 6 `Sendable` `NotebookFlowCoreMLRunner` actor supporting custom `.mlmodelc`, `.mlpackage`, and Create ML `NLModel` classifiers, `MLMultiArray` numeric vectors, and direct `FlowResult` scoring.
+  - Zero-setup `OnDeviceFlowDomainClassifier` (`MLMultiArray` softmax + `NLEmbedding` semantic distance) and `CoreMLRouteResolver` for routing open-ended `.input` answers.
+- **Interactive Multiplatform Xcode Demo App** (`Demo/NotebookFlowDemo.xcodeproj`) for iOS 16+ and macOS 13+ with zero code-signing setup required.
 - **Native Apple DocC Catalog** (`Sources/NotebookFlowKit/NotebookFlowKit.docc`) and full `///` Quick Help documentation across every public Swift symbol.
-- **Xcode Canvas `#Preview` Macros** in `NotebookFlowView.swift` for instant visual previews when opening `Package.swift`.
-- **Comprehensive `Docs/` Documentation Suite**: Getting Started & Xcode Guide, API Reference, Architecture Overview, JSON Flow Format, SwiftUI Usage, Conditional Navigation, Theming, AI-Generated Flows, Python/Jupyter Helper, Testing, and Troubleshooting & FAQ.
-- **Formal JSON Schema** (`Schema/notebook-flow.schema.json`, Draft 2020-12) for IDE autocomplete and validation.
-- **Jupyter Quickstart Notebook** (`Examples/notebook_flow_quickstart.ipynb`) and `Examples/multi_choice_survey.json`.
-- **Swift API Enhancements**:
-  - Built-in `NotebookFlowTheme` presets: `.ocean`, `.forest`, and `.warm` alongside `.basic`, plus `Equatable` conformance.
-  - `NotebookFlowLoader.decode(jsonString:)` and bundle subdirectory resource lookup.
-  - `FlowStateManager.reset(answers:)`, `FlowStateManager.load(_:answers:)`, and `FlowStateManager.visitedScreenIDs`.
-  - `Codable` conformance on `FlowResult` and `CaseIterable` conformance on `FlowScreenType`.
-  - Adaptive `ViewThatFits` vertical scrolling and keyboard `onSubmit` support in `NotebookFlowView`, plus automatic reload when an in-memory `NotebookFlow` value changes.
-- **Python Helper Enhancements**: Type annotations, `validate()`, `to_json()`, Jupyter `_repr_markdown_()` table rendering, and unit tests (`Python/test_notebook_flow.py`).
-- **GitHub Actions CI** (`.github/workflows/ci.yml`) verifying `swift test`, strict Swift concurrency, DocC builds, Demo Xcode builds (macOS & iOS Simulator), and Python tests.
+- **Comprehensive `Docs/` Documentation Suite**, **JSON Schema** (`Schema/notebook-flow.schema.json`), and **Jupyter Quickstart Notebook** (`Examples/notebook_flow_quickstart.ipynb`).
+- **Core Swift & Python Enhancements**:
+  - `initialAnswers` pre-population in `NotebookFlowView`, adaptive `ViewThatFits` scrolling, keyboard `onSubmit`, and `#Preview` Canvas blocks.
+  - Built-in `NotebookFlowTheme` presets (`.ocean`, `.forest`, `.warm`), `Codable` `FlowResult`, `FlowStateManager.reset()`, and `NotebookFlowLoader.decode(jsonString:)`.
+  - Python helper type annotations, `validate()`, `to_json()`, Jupyter `_repr_markdown_()` tables, and unit tests.
+- **GitHub Actions CI** (`.github/workflows/ci.yml`) verifying strict Swift 6 concurrency, `swift test`, DocC compilation, macOS & iOS Simulator Demo builds, and Python tests.
 
 ### Fixed
-- Resolved Swift 6 strict-concurrency `Sendable` conformance on `NotebookFlowLoader`, `NotebookFlowLLMProvider`, and `NotebookFlowAIGenerator` by eliminating non-`Sendable` stored `JSONDecoder` instances.
+- Resolved Swift 6 strict-concurrency `Sendable` conformance across `NotebookFlowLoader`, `NotebookFlowLLMProvider`, `NotebookFlowAIGenerator`, and Core ML model execution.

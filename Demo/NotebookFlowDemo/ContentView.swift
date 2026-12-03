@@ -4,6 +4,11 @@ import NotebookFlowKit
 struct ContentView: View {
     var body: some View {
         TabView {
+            AgentPlaygroundTabView()
+                .tabItem {
+                    Label("Flow Agent", systemImage: "brain.head.profile")
+                }
+
             FlowGalleryView()
                 .tabItem {
                     Label("Gallery", systemImage: "rectangle.stack.fill")
@@ -16,8 +21,20 @@ struct ContentView: View {
 
             AIFlowStudioView()
                 .tabItem {
-                    Label("AI Studio", systemImage: "sparkles")
+                    Label("Models & ML", systemImage: "sparkles")
                 }
+        }
+    }
+}
+
+private struct AgentPlaygroundTabView: View {
+    var body: some View {
+        NavigationStack {
+            NotebookFlowAgentView()
+                .navigationTitle("Flow Agent")
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
         }
     }
 }
@@ -44,7 +61,7 @@ private struct FlowGalleryView: View {
                 }
                 .id("\(selectedPreset.rawValue)-\(runID.uuidString)")
             }
-            .navigationTitle("NotebookFlowKit Demo")
+            .navigationTitle("NotebookFlowKit Gallery")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

@@ -1,37 +1,17 @@
 # NotebookFlowKit Wiki
 
-NotebookFlowKit is a lightweight Swift Package that turns JSON-defined flows into native SwiftUI screens on iOS and macOS.
+NotebookFlowKit is a zero-dependency Swift Package that turns JSON-defined and agent-synthesized flows into native SwiftUI screens on iOS and macOS—powered by **Core ML** and **Apple `FoundationModels`**.
 
-It is designed for onboarding, surveys, quizzes, setup wizards, and learning flows authored outside the app—in Python, Jupyter notebooks, plain JSON, or via an LLM.
+> **Browsing in the repository?** See [`Docs/README.md`](../Docs/README.md) for clickable Markdown guides, including [Flow Agent & Intent Inference](../Docs/Flow-Agent-and-Inference.md) and [Apple Foundation Models & Core ML](../Docs/Foundation-Models-and-CoreML.md), or open Xcode and press **`⌃⇧⌘D`** (**Product > Build Documentation**) to read the compiled Apple DocC catalog offline.
 
-> **Browsing in the repository?** See [`Docs/README.md`](../Docs/README.md) for clickable Markdown guides, or open Xcode and press **`⌃⇧⌘D`** (**Product > Build Documentation**) to read the compiled Apple DocC catalog offline.
+## Core Capabilities
 
-## Core Idea
-
-1. Define a flow in Python, Jupyter, plain JSON, or through an LLM prompt.
-2. Export or decode it as validated JSON.
-3. Add the JSON file to an iOS or macOS app bundle (or pass an in-memory `NotebookFlow`).
-4. Render it with `NotebookFlowView`.
-5. Receive collected answers through a completion callback (`FlowResult`).
-
-```swift
-import NotebookFlowKit
-
-NotebookFlowView(fileName: "starter_flow", theme: .ocean) { result in
-    print(result.answers)
-}
-```
-
-## What It Supports
-
-- iOS 16+ & macOS 13+
-- Swift Package Manager (Swift 5.9+ / Swift 6 concurrency clean)
-- Interactive Demo Xcode Project (`Demo/NotebookFlowDemo.xcodeproj`)
-- Native Xcode DocC Documentation (`NotebookFlowKit.docc`) & `#Preview` Canvas macros
-- JSON Schema (`Schema/notebook-flow.schema.json`) for IDE autocomplete
-- Provider-agnostic AI flow generation (`NotebookFlowAIGenerator`)
-- Built-in theme presets (`.basic`, `.ocean`, `.forest`, `.warm`) and custom themes
-- Zero external dependencies
+- **Flow Agent & Inference (`NotebookFlowAgent`, `NotebookFlowAgentView`)**: Infers intent from natural language, synthesizes tailored flows, calls registered tools, and deduces post-completion insights (`FlowOutcomeInsight`).
+- **Apple Foundation Models (`FoundationModels`)**: Private on-device generation with `LanguageModelSession` and `@Generable` / `@Guide` constrained decoding on iOS 26+ & macOS 26+, plus automatic fallback (`AdaptiveFlowLLMProvider`).
+- **Core ML (`NotebookFlowCoreMLRunner`, `OnDeviceFlowDomainClassifier`, `CoreMLRouteResolver`)**: On-device text & tabular model execution, `MLMultiArray` softmax domain classification, and freeform text route resolution.
+- **Interactive Demo Xcode Project (`Demo/NotebookFlowDemo.xcodeproj`)**: Run on iOS Simulator or Mac (`⌘R`) with zero signing setup.
+- **Native Xcode DocC Documentation (`NotebookFlowKit.docc`) & `#Preview` Canvas macros**.
+- **JSON Schema (`Schema/notebook-flow.schema.json`) & Fluent Python/Jupyter Builder (`Python/notebook_flow.py`)**.
 
 ## Wiki Pages
 

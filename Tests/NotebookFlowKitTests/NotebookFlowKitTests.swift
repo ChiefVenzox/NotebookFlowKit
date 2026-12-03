@@ -469,6 +469,179 @@ final class NotebookFlowKitTests: XCTestCase {
       ]
     }
     """
+    // MARK: - Core ML, Foundation Models & Flow Agent Tests
+
+    func testCoreMLDomainClassifierPredictsExpectedDomains() async throws {
+        let classifier = OnDeviceFlowDomainClassifier()
+
+        let learningPrediction = try await classifier.predict(
+            text: "Create a 15-minute daily Python and SwiftUI study lesson plan."
+        )
+        XCTAssertEqual(learningPrediction.label, FlowDomain.learning.rawValue)
+        let probSum = learningPrediction.probabilities.values.reduce(0, +)
+        XCTAssertEqual(probSum, 1.0, accuracy: 0.001)
+
+        let wellnessPrediction = try await classifier.predict(
+            text: "Guided meditation, breathing, and workout recovery check-in."
+        )
+        XCTAssertEqual(wellnessPrediction.label, FlowDomain.wellness.rawValue)
+
+        let surveyPrediction = try await classifier.predict(
+            text: "Customer satisfaction and NPS feedback questionnaire."
+        )
+        XCTAssertEqual(surveyPrediction.label, FlowDomain.survey.rawValue)
+
+        let quizPrediction = try await classifier.predict(
+            text: "Swift concurrency trivia quiz and knowledge assessment."
+        )
+        XCTAssertEqual(quizPrediction.label, FlowDomain.quiz.rawValue)
+    }
+
+    func testCoreMLRouteResolverRoutesFreeformTextViaPredictor() async {
+        let screen = FlowScreen(
+            id: "freeform_goal",
+            type: .input,
+            title: "What do you want to work on?",
+            next: "general_screen",
+            routes: [
+                "wellness": "wellness_screen",
+                "learning": "learning_screen",
+            ]
+        )
+
+        let resolver = CoreMLRouteResolver(
+            predictor: OnDeviceFlowDomainClassifier(),
+            minimumConfidence: 0.2
+        )
+
+        let target = await resolver.resolveNextScreenID(
+            for: screen,
+            answer: .text("Daily mindfulness meditation and sleep habit")
+        )
+        XCTAssertEqual(target, "wellness_screen")
+    }
+
+    func testCoreMLRunnerThrowsModelNotFoundForMissingBundleResource() {
+        XCTAssertThrowsError(try NotebookFlowCoreMLRunner(modelName: "NonExistentClassifierModel")) { error in
+            XCTAssertEqual(
+                error as? NotebookFlowCoreMLError,
+                .modelNotFound("NonExistentClassifierModel")
+            )
+        }
+    }
+
+    func testFoundationModelAvailabilityAndAdaptiveFallback() async throws {
+        let availability = NotebookFlowFoundationModel.currentAvailability
+        XCTAssertFalse(availability.statusDescription.isEmpty)
+
+        let generator = NotebookFlowAIGenerator.adaptive(
+            fallback: MockLLMProvider(response: Self.generatedFlowJSON)
+        )
+        let flow = try await generator.generateFlow(from: "Create onboarding for a focus app.")
+        XCTAssertFalse(flow.screens.isEmpty)
+
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            let blueprint = GenerableAgentPlanBlueprint(
+                flowName: "BlueprintFlow",
+                inferredIntent: "Onboard new learners",
+                suggestedTone: "friendly",
+                keyAssumptions: ["Short flow"],
+                screens: [
+                    GenerableFlowScreenBlueprint(
+                        id: "goal",
+                        type: "choice",
+                        title: "Pick goal",
+                        subtitle: nil,
+                        options: ["Focus", "Study"],
+                        placeholder: nil,
+                        nextScreenID: "done",
+                        conditionalRoutes: [
+                            GenerableFlowRouteEntry(answerKey: "Study", targetScreenID: "done")
+                        ],
+                        required: true
+                    ),
+                    GenerableFlowScreenBlueprint(
+                        id: "done",
+                        type: "completion",
+                        title: "Ready",
+                        subtitle: nil,
+                        options: [],
+                        placeholder: nil,
+                        nextScreenID: nil,
+                        conditionalRoutes: [],
+                        required: false
+                    ),
+                ]
+            )
+            let converted = blueprint.toNotebookFlow()
+            try converted.validate()
+            XCTAssertEqual(converted.name, "BlueprintFlow")
+            XCTAssertEqual(converted.screens.count, 2)
+        }
+        #endif
+    }
+
+    func testFlowAgentInfersSignalsAndSynthesizesPersonalizedFlow() async throws {
+        let agent = NotebookFlowAgent(preferAppleFoundationModels: false)
+        let prompt = "I want a 15 minutes daily SwiftUI and Python learning plan for an intermediate developer named Deniz."
+
+        let inference = try await agent.infer(from: prompt)
+        XCTAssertEqual(inference.domain, .learning)
+        XCTAssertEqual(inference.extractedContext["name"], "Deniz")
+        XCTAssertEqual(inference.extractedContext["duration"], "15 min")
+        XCTAssertEqual(inference.extractedContext["level"], "Intermediate")
+        XCTAssertEqual(inference.recommendedTheme, .forest)
+
+        let plan = try await agent.planFlow(for: prompt)
+        try plan.flow.validate()
+        XCTAssertEqual(plan.inference.extractedAnswers["level"], .choice("Intermediate"))
+        XCTAssertTrue(plan.reasoningTrace.contains { $0.kind == .coreMLClassification })
+        XCTAssertTrue(plan.reasoningTrace.contains { $0.kind == .toolCall })
+        XCTAssertTrue(plan.reasoningTrace.contains { $0.kind == .validation })
+    }
+
+    func testFlowAgentSelfRepairsInvalidFirstLLMAttempt() async throws {
+        let repairingProvider = SequencedLLMProvider(
+            responses: [
+                Self.generatedFlowWithMissingRouteJSON,
+                Self.generatedFlowJSON,
+            ]
+        )
+        let customTool = CustomContextAgentTool()
+        let agent = NotebookFlowAgent(
+            llmProvider: repairingProvider,
+            tools: [customTool],
+            preferAppleFoundationModels: false,
+            maxRepairAttempts: 1
+        )
+
+        let plan = try await agent.planFlow(for: "Create a quick study onboarding flow.")
+        try plan.flow.validate()
+        XCTAssertEqual(plan.flow.name, "GeneratedFlow")
+        XCTAssertTrue(plan.reasoningTrace.contains { $0.kind == .selfRepair })
+        XCTAssertTrue(plan.reasoningTrace.contains { $0.title.contains("customContextTool") })
+    }
+
+    func testFlowAgentInfersPostCompletionOutcomeInsight() async throws {
+        let agent = NotebookFlowAgent(preferAppleFoundationModels: false)
+        let plan = try await agent.planFlow(
+            for: "Create a customer satisfaction survey that branches when satisfaction is low."
+        )
+
+        let result = FlowResult(
+            flowName: plan.flow.name,
+            answers: [
+                "satisfaction": .choice("Needs improvement"),
+                "pain_points": .choices(["Onboarding clarity", "Performance"]),
+            ]
+        )
+
+        let insight = await agent.inferOutcome(from: result, plan: plan)
+        XCTAssertEqual(insight.predictedSegment, "At-Risk Detractor (High Priority)")
+        XCTAssertFalse(insight.recommendedActions.isEmpty)
+        XCTAssertTrue(insight.summary.contains("Onboarding clarity"))
+    }
 }
 
 private struct MockLLMProvider: NotebookFlowLLMProvider {
@@ -476,5 +649,36 @@ private struct MockLLMProvider: NotebookFlowLLMProvider {
 
     func generate(prompt: String) async throws -> String {
         response
+    }
+}
+
+private actor AttemptCounter {
+    private var index = 0
+    func nextIndex() -> Int {
+        defer { index += 1 }
+        return index
+    }
+}
+
+private struct SequencedLLMProvider: NotebookFlowLLMProvider {
+    let responses: [String]
+    private let counter = AttemptCounter()
+
+    init(responses: [String]) {
+        self.responses = responses
+    }
+
+    func generate(prompt: String) async throws -> String {
+        let idx = await counter.nextIndex()
+        return responses[min(idx, responses.count - 1)]
+    }
+}
+
+private struct CustomContextAgentTool: NotebookFlowAgentTool {
+    let name = "customContextTool"
+    let description = "Supplies app-specific cohort metadata."
+
+    func execute(query: String, domain: FlowDomain) async throws -> String {
+        "Cohort: iOS & macOS developers"
     }
 }

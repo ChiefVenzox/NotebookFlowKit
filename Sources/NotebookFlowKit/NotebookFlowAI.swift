@@ -134,6 +134,31 @@ public struct NotebookFlowAIGenerator: Sendable {
         self.promptBuilder = promptBuilder
     }
 
+    #if canImport(FoundationModels)
+    /// Creates a generator powered directly by Apple's on-device `SystemLanguageModel` (`FoundationModels`).
+    @available(iOS 26.0, macOS 26.0, *)
+    public static func appleFoundationModels(
+        promptBuilder: NotebookFlowPromptBuilder = NotebookFlowPromptBuilder()
+    ) -> NotebookFlowAIGenerator {
+        NotebookFlowAIGenerator(
+            provider: AppleFoundationModelProvider(),
+            promptBuilder: promptBuilder
+        )
+    }
+    #endif
+
+    /// Creates an adaptive generator that uses Apple's on-device `FoundationModels` when available
+    /// and automatically falls back to `fallbackProvider` otherwise.
+    public static func adaptive(
+        fallback fallbackProvider: any NotebookFlowLLMProvider,
+        promptBuilder: NotebookFlowPromptBuilder = NotebookFlowPromptBuilder()
+    ) -> NotebookFlowAIGenerator {
+        NotebookFlowAIGenerator(
+            provider: AdaptiveFlowLLMProvider(fallback: fallbackProvider),
+            promptBuilder: promptBuilder
+        )
+    }
+
     /// Generates and validates a ``NotebookFlow`` from a natural-language description.
     ///
     /// Markdown code fences and surrounding prose are automatically stripped before JSON decoding,

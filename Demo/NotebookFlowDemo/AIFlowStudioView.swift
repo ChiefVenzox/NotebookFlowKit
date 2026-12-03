@@ -4,19 +4,22 @@ import NotebookFlowKit
 struct AIFlowStudioView: View {
     @State private var selectedPreset: DemoPromptPreset = DemoPromptPreset.presets[0]
     @State private var generatedFlow: NotebookFlow?
+    @State private var coreMLPrediction: CoreMLFlowPrediction?
     @State private var isGenerating = false
     @State private var errorMessage: String?
     @State private var showingSchemaPrompt = false
     @State private var latestResult: FlowResult?
 
+    private let classifier = OnDeviceFlowDomainClassifier()
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                promptHeader
+                diagnosticsHeader
                 Divider()
 
                 if isGenerating {
-                    ProgressView("Generating & validating flow…")
+                    ProgressView("Running Core ML & LLM pipeline…")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let errorMessage {
                     VStack(spacing: 12) {
@@ -37,7 +40,7 @@ struct AIFlowStudioView: View {
                         Image(systemName: "sparkles")
                             .font(.largeTitle)
                             .foregroundStyle(.secondary)
-                        Text("Choose a scenario above and tap Generate Flow.")
+                        Text("Select a scenario above to inspect Core ML + Foundation Models pipeline.")
                             .font(.body)
                             .foregroundStyle(.secondary)
                     }
@@ -45,7 +48,7 @@ struct AIFlowStudioView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .navigationTitle("AI Flow Studio")
+            .navigationTitle("Foundation Models & Core ML")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -77,8 +80,30 @@ struct AIFlowStudioView: View {
         }
     }
 
-    private var promptHeader: some View {
+    private var diagnosticsHeader: some View {
         VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Label(
+                    NotebookFlowFoundationModel.currentAvailability.statusDescription,
+                    systemImage: NotebookFlowFoundationModel.currentAvailability.isAvailable
+                        ? "checkmark.seal.fill"
+                        : "info.circle"
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+                Spacer()
+
+                if let coreMLPrediction {
+                    Text("Core ML: \(coreMLPrediction.label) (\(Int((coreMLPrediction.confidence * 100).rounded()))%)")
+                        .font(.caption.monospaced().weight(.semibold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.accentColor.opacity(0.12))
+                        .clipShape(Capsule())
+                }
+            }
+
             HStack(spacing: 12) {
                 Picker("Scenario", selection: Binding(
                     get: { selectedPreset.id },
@@ -101,7 +126,7 @@ struct AIFlowStudioView: View {
                         await runGeneration(for: selectedPreset)
                     }
                 } label: {
-                    Label("Generate Flow", systemImage: "wand.and.stars")
+                    Label("Run Pipeline", systemImage: "wand.and.stars")
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(isGenerating)
@@ -120,8 +145,10 @@ struct AIFlowStudioView: View {
         isGenerating = true
         errorMessage = nil
 
-        let provider = DemoMockLLMProvider(response: preset.mockResponse)
-        let generator = NotebookFlowAIGenerator(provider: provider)
+        coreMLPrediction = try? await classifier.predict(text: preset.prompt)
+
+        let fallback = DemoMockLLMProvider(response: preset.mockResponse)
+        let generator = NotebookFlowAIGenerator.adaptive(fallback: fallback)
 
         do {
             generatedFlow = try await generator.generateFlow(from: preset.prompt)

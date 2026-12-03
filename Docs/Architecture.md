@@ -1,25 +1,38 @@
 # Architecture Overview
 
-NotebookFlowKit is structured as a small, layered Swift Package with zero external dependencies and clean separation between data models, validation, state management, and SwiftUI presentation.
+NotebookFlowKit is structured as a modular, zero-dependency Swift Package combining declarative JSON/Python flows with on-device **Core ML**, **Apple `FoundationModels`**, and an autonomous **Flow Agent** engine.
 
-## End-to-End Data Flow
+## End-to-End Architecture
 
 ```mermaid
 flowchart LR
-    subgraph Authoring["Authoring Sources"]
+    subgraph Sources["Flow & Intent Sources"]
         PY["Python / Jupyter\n(notebook_flow.py)"]
-        JSON["Static JSON\n(App Bundle / String)"]
-        LLM["LLM Provider\n(NotebookFlowLLMProvider)"]
+        JSON["Static JSON\n(Bundle / String)"]
+        PROMPT["User Natural-Language Goal"]
+    end
+
+    subgraph Intelligence["On-Device Intelligence & Agent Layer"]
+        CML["Core ML\n(OnDeviceFlowDomainClassifier /\nNotebookFlowCoreMLRunner)"]
+        TOOLS["Agent Tools\n(NotebookFlowAgentTool)"]
+        FM["Apple FoundationModels\n(@Generable / LanguageModelSession)"]
+        LLM["Custom LLM Provider\n(+ Self-Repair)"]
+        AGENT["NotebookFlowAgent"]
     end
 
     PY -->|"export()"| JSON
     JSON -->|"NotebookFlowLoader"| MODEL["NotebookFlow\n(Validated Value Type)"]
-    LLM -->|"NotebookFlowAIGenerator"| MODEL
+    PROMPT --> AGENT
+    AGENT --> CML
+    AGENT --> TOOLS
+    AGENT --> FM
+    AGENT --> LLM
+    AGENT --> MODEL
 
     MODEL --> STATE["FlowStateManager\n(@MainActor ObservableObject)"]
-    STATE --> VIEW["NotebookFlowView\n(Native SwiftUI)"]
-    THEME["NotebookFlowTheme"] --> VIEW
-    VIEW -->|"onComplete"| RESULT["FlowResult\n(Codable Answers)"]
+    STATE --> VIEW["NotebookFlowView /\nNotebookFlowAgentView"]
+    VIEW --> RESULT["FlowResult\n(Codable Answers)"]
+    RESULT -->|"inferOutcome()"| INSIGHT["FlowOutcomeInsight\n(Segment & Next Actions)"]
 ```
 
 ---
@@ -31,14 +44,19 @@ flowchart LR
 | `NotebookFlow.swift` | Pure value types (`NotebookFlow`, `FlowScreen`, `FlowScreenType`, `FlowAnswer`, `FlowResult`), custom JSON alias decoding, and conditional route evaluation. |
 | `NotebookFlowLoader.swift` | Stateless `Sendable` loader (`NotebookFlowLoader`), `Bundle` resource lookup (including folder subdirectories), and structural graph validation (`NotebookFlow.validate()`). |
 | `FlowStateManager.swift` | `@MainActor` `ObservableObject` state machine driving step progression, history back-stack, `canAdvance` gating, dynamic flow reloading, and answer storage. |
-| `NotebookFlowView.swift` | Adaptive iOS/macOS SwiftUI renderer using `ViewThatFits` for automatic scrolling on compact screens, accessibility traits/labels, and Xcode Canvas `#Preview` blocks. |
-| `NotebookFlowTheme.swift` | Cross-platform (`UIKit` / `AppKit`) adaptive system color defaults and theme presets. |
-| `NotebookFlowAI.swift` | Provider-agnostic LLM prompt builder, Markdown JSON fence cleaner, and validated flow generator. |
-| `NotebookFlowKit.docc/` | Compiled Apple DocC catalog providing offline guides and API docs inside Xcode. |
+| `NotebookFlowView.swift` | Adaptive iOS/macOS SwiftUI renderer with `initialAnswers` pre-population, `ViewThatFits` scrolling, keyboard `onSubmit`, and Xcode Canvas `#Preview` blocks. |
+| `NotebookFlowTheme.swift` | Cross-platform (`UIKit` / `AppKit`) adaptive system color defaults and built-in presets (`.basic`, `.ocean`, `.forest`, `.warm`). |
+| `NotebookFlowCoreML.swift` | Thread-safe `NotebookFlowCoreMLRunner` actor for `.mlmodelc`/`.mlpackage` inference, zero-setup `OnDeviceFlowDomainClassifier` (`MLMultiArray` + `NLEmbedding`), and `CoreMLRouteResolver`. |
+| `NotebookFlowFoundationModels.swift` | Runtime availability inspection (`NotebookFlowFoundationModel`), `AppleFoundationModelProvider`, `@Generable` `AppleFoundationModelFlowSynthesizer`, and `AdaptiveFlowLLMProvider`. |
+| `NotebookFlowAgent.swift` | 4-stage reasoning & inference engine (`NotebookFlowAgent`), `FlowAgentInference`, `FlowAgentPlan`, `FlowOutcomeInsight`, `NotebookFlowAgentTool` registry, and LLM validation self-repair. |
+| `NotebookFlowAgentView.swift` | Drop-in SwiftUI agent experience walking users from natural-language intent to inference review, tailored flow execution, and post-completion insight summary. |
+| `NotebookFlowAI.swift` | Provider-agnostic LLM prompt builder, Markdown JSON fence cleaner, and `NotebookFlowAIGenerator`. |
+| `NotebookFlowKit.docc/` | Compiled Apple DocC catalog providing offline guides and API docs inside Xcode (`⌃⇧⌘D`). |
 
 ---
 
 ## Swift 6 Concurrency Design
 
-- **Value & Loader Types (`Sendable`)**: `NotebookFlow`, `FlowScreen`, `FlowScreenType`, `FlowAnswer`, `FlowResult`, `NotebookFlowLoader`, `NotebookFlowTheme`, `NotebookFlowPromptBuilder`, `NotebookFlowAIGenerator`, and `NotebookFlowLLMProvider` all conform to `Sendable` without `@unchecked` escapes. Decoding and AI generation can run safely off the main actor.
-- **UI State (`@MainActor`)**: `FlowStateManager` is isolated to `@MainActor`, guaranteeing thread-safe `@Published` updates for SwiftUI views while keeping navigation tests deterministic.
+- **Pure `Sendable` Value & Service Types**: `NotebookFlow`, `FlowScreen`, `FlowResult`, `NotebookFlowLoader`, `NotebookFlowAgent`, `FlowAgentInference`, `FlowAgentPlan`, `FlowOutcomeInsight`, `CoreMLFeatureInput`, `CoreMLFlowPrediction`, and `AdaptiveFlowLLMProvider` are strictly `Sendable` without `@unchecked` escapes.
+- **Actor-Isolated Core ML (`NotebookFlowCoreMLRunner`)**: Objective-C `MLModel` and `NLModel` instances remain isolated inside `NotebookFlowCoreMLRunner`, exchanging only `Sendable` value types across concurrency domains.
+- **`@MainActor` UI State (`FlowStateManager`)**: Guarantees race-free `@Published` mutations for SwiftUI views and deterministic unit tests.
