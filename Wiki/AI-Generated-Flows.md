@@ -1,82 +1,40 @@
-# AI Generated Flows
+# AI Generated Flows, Foundation Models & Core ML
 
-NotebookFlowKit can generate `NotebookFlow` values from natural language prompts through a provider-agnostic LLM interface.
+NotebookFlowKit supports three complementary intelligence layers with zero third-party SDK dependencies:
 
-The package does not include an LLM provider and does not depend on OpenAI, Anthropic, Gemini, or any other AI SDK. Apps can connect any provider by conforming to `NotebookFlowLLMProvider`.
+1. **Flow Agent & Inference (`NotebookFlowAgent` & `NotebookFlowAgentView`)**: Infers user intent, classifies domains via Core ML, consults tools, synthesizes flows, and deduces post-completion insights (`FlowOutcomeInsight`).
+2. **Apple `FoundationModels` (iOS 26+ / macOS 26+)**: Private, zero-cost on-device generation using `SystemLanguageModel.default`, `LanguageModelSession`, and `@Generable` constrained decoding (`AppleFoundationModelProvider`, `AppleFoundationModelFlowSynthesizer`, and `AdaptiveFlowLLMProvider`).
+3. **Provider-Agnostic Custom LLMs (`NotebookFlowLLMProvider`)**: Connect OpenAI, Anthropic, Gemini, or local Ollama endpoints with automatic JSON fence cleaning and validation.
 
-## Provider Interface
+> See [`Docs/Flow-Agent-and-Inference.md`](../Docs/Flow-Agent-and-Inference.md), [`Docs/Foundation-Models-and-CoreML.md`](../Docs/Foundation-Models-and-CoreML.md), and [`Docs/AI-Generated-Flows.md`](../Docs/AI-Generated-Flows.md) for complete examples.
 
-```swift
-public protocol NotebookFlowLLMProvider {
-    func generate(prompt: String) async throws -> String
-}
-```
-
-## Generator Usage
+## Quick Example: Flow Agent
 
 ```swift
 import NotebookFlowKit
 
-struct MockLLMProvider: NotebookFlowLLMProvider {
-    func generate(prompt: String) async throws -> String {
-        """
-        {
-          "name": "Onboarding",
-          "screens": [
-            {
-              "id": "welcome",
-              "type": "text",
-              "title": "Welcome",
-              "next": "goal"
-            },
-            {
-              "id": "goal",
-              "type": "choice",
-              "title": "What is your main goal?",
-              "options": ["Focus", "Fitness", "Learning"],
-              "next": "done"
-            },
-            {
-              "id": "done",
-              "type": "completion",
-              "title": "You're ready"
-            }
-          ]
-        }
-        """
+let agent = NotebookFlowAgent()
+let plan = try await agent.planFlow(
+    for: "I want a 15-minute daily SwiftUI and Core ML study plan for an intermediate developer."
+)
+
+NotebookFlowView(
+    flow: plan.flow,
+    initialAnswers: plan.inference.extractedAnswers,
+    theme: plan.inference.recommendedTheme
+) { result in
+    Task {
+        let outcome = await agent.inferOutcome(from: result, plan: plan)
+        print(outcome.predictedSegment, outcome.recommendedActions)
     }
 }
+```
 
-let generator = NotebookFlowAIGenerator(provider: MockLLMProvider())
+## Quick Example: Apple Foundation Models with Fallback
+
+```swift
+let generator = NotebookFlowAIGenerator.adaptive(fallback: myFallbackProvider)
 let flow = try await generator.generateFlow(
     from: "Create a short onboarding flow for a personal productivity app."
 )
 ```
-
-Render the generated flow with the standard SwiftUI view:
-
-```swift
-NotebookFlowView(flow: flow) { result in
-    print(result.answers)
-}
-```
-
-## Validation
-
-The generator asks the provider for strict NotebookFlow JSON, cleans markdown-wrapped responses, extracts the first valid JSON object, decodes it, and runs the standard NotebookFlow validation before returning.
-
-Validation checks include:
-
-- every screen has a unique id
-- every route target points to an existing screen id
-- choice and multi-choice screens include options
-- completion screens are terminal
-
-## Error Cases
-
-`NotebookFlowAIGenerator` throws `NotebookFlowAIError`:
-
-- `invalidJSON`
-- `validationFailed`
-- `providerFailed`
-- `emptyResponse`

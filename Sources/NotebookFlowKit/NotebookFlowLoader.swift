@@ -1,10 +1,20 @@
 import Foundation
 
+/// Validation and resource-loading errors thrown by ``NotebookFlowLoader`` and ``NotebookFlow/validate()``.
 public enum NotebookFlowError: Error, Equatable, LocalizedError, Sendable {
+    /// The flow contains zero screens.
     case emptyFlow
+
+    /// Two or more screens share the same `id`.
     case duplicateScreenID(String)
+
+    /// A `next` target or conditional route points to a screen `id` that does not exist in the flow.
     case missingNextScreen(from: String, next: String)
+
+    /// A `.choice` or `.multiChoice` screen has an empty `options` array.
     case missingOptions(screenID: String)
+
+    /// The requested JSON resource could not be found in the target `Bundle`.
     case fileNotFound(String)
 
     public var errorDescription: String? {
@@ -23,13 +33,30 @@ public enum NotebookFlowError: Error, Equatable, LocalizedError, Sendable {
     }
 }
 
+/// Loads, decodes, and validates ``NotebookFlow`` definitions from bundles, file URLs, strings, or raw JSON `Data`.
+///
+/// `NotebookFlowLoader` is lightweight, stateless, and `Sendable`, making it safe to use from any
+/// Swift concurrency context, SwiftUI view initializer, or unit test.
+///
+/// ```swift
+/// let loader = NotebookFlowLoader()
+/// let flow = try loader.load(named: "starter_flow", bundle: .main)
+/// ```
 public struct NotebookFlowLoader: Sendable {
-    private let decoder: JSONDecoder
+    /// Creates a new JSON flow loader.
+    public init() {}
 
-    public init(decoder: JSONDecoder = JSONDecoder()) {
-        self.decoder = decoder
-    }
-
+    /// Loads and validates a JSON flow resource from a `Bundle`.
+    ///
+    /// The `.json` file extension is optional—passing `"starter_flow"` or `"starter_flow.json"` both work.
+    /// Subdirectory paths such as `"Flows/starter_flow"` are also checked automatically if the resource
+    /// is stored in a folder reference.
+    ///
+    /// - Parameters:
+    ///   - fileName: Resource file name, with or without the `.json` extension.
+    ///   - bundle: The bundle containing the JSON file (`.main` by default, or `.module` inside a Swift Package target).
+    /// - Returns: A decoded and validated ``NotebookFlow``.
+    /// - Throws: ``NotebookFlowError/fileNotFound(_:)``, `DecodingError`, or any ``NotebookFlowError`` validation error.
     public func load(named fileName: String, bundle: Bundle = .main) throws -> NotebookFlow {
         guard let url = bundle.flowJSONURL(named: fileName) else {
             throw NotebookFlowError.fileNotFound(fileName)
@@ -38,19 +65,44 @@ public struct NotebookFlowLoader: Sendable {
         return try load(from: url)
     }
 
+    /// Loads and validates a ``NotebookFlow`` from a local file `URL`.
+    ///
+    /// - Parameter url: File URL pointing to a UTF-8 encoded NotebookFlow JSON file.
+    /// - Returns: A decoded and validated ``NotebookFlow``.
     public func load(from url: URL) throws -> NotebookFlow {
         let data = try Data(contentsOf: url)
         return try decode(data)
     }
 
+    /// Decodes and validates a ``NotebookFlow`` from a UTF-8 JSON string.
+    ///
+    /// - Parameter jsonString: Raw JSON string representing a flow.
+    /// - Returns: A decoded and validated ``NotebookFlow``.
+    public func decode(jsonString: String) throws -> NotebookFlow {
+        try decode(Data(jsonString.utf8))
+    }
+
+    /// Decodes and validates a ``NotebookFlow`` from raw JSON `Data`.
+    ///
+    /// - Parameter data: UTF-8 JSON bytes representing a flow.
+    /// - Returns: A decoded and validated ``NotebookFlow``.
     public func decode(_ data: Data) throws -> NotebookFlow {
-        let flow = try decoder.decode(NotebookFlow.self, from: data)
+        let flow = try JSONDecoder().decode(NotebookFlow.self, from: data)
         try flow.validate()
         return flow
     }
 }
 
 public extension NotebookFlow {
+    /// Validates structural integrity of the flow before presentation.
+    ///
+    /// Checks that:
+    /// 1. ``screens`` is non-empty.
+    /// 2. Every ``FlowScreen/id`` is unique.
+    /// 3. Every `.choice` and `.multiChoice` screen defines at least one option.
+    /// 4. Every ``FlowScreen/next`` and conditional ``FlowScreen/routes`` destination points to a valid screen `id`.
+    ///
+    /// - Throws: ``NotebookFlowError`` when any structural invariant is violated.
     func validate() throws {
         guard !screens.isEmpty else {
             throw NotebookFlowError.emptyFlow
@@ -83,15 +135,34 @@ public extension NotebookFlow {
 
 private extension Bundle {
     func flowJSONURL(named fileName: String) -> URL? {
-        let url = URL(fileURLWithPath: fileName)
-        let baseName = url.deletingPathExtension().lastPathComponent
-        let providedExtension = url.pathExtension.isEmpty ? nil : url.pathExtension
+        let nsPath = fileName as NSString
+        let directory = nsPath.deletingLastPathComponent
+        let subdirectory: String? = directory.isEmpty ? nil : directory
+        let lastComponent = nsPath.lastPathComponent
+        let baseName = (lastComponent as NSString).deletingPathExtension
+        let ext = (lastComponent as NSString).pathExtension
+        let providedExtension: String? = ext.isEmpty ? nil : ext
 
         if let providedExtension {
-            return self.url(forResource: baseName, withExtension: providedExtension)
+            if let direct = self.url(forResource: baseName, withExtension: providedExtension) {
+                return direct
+            }
+            if let subdirectory {
+                return self.url(forResource: baseName, withExtension: providedExtension, subdirectory: subdirectory)
+            }
+            return nil
         }
 
-        return self.url(forResource: fileName, withExtension: nil)
-            ?? self.url(forResource: fileName, withExtension: "json")
+        if let direct = self.url(forResource: fileName, withExtension: nil)
+            ?? self.url(forResource: fileName, withExtension: "json") {
+            return direct
+        }
+
+        if let subdirectory {
+            return self.url(forResource: baseName, withExtension: nil, subdirectory: subdirectory)
+                ?? self.url(forResource: baseName, withExtension: "json", subdirectory: subdirectory)
+        }
+
+        return nil
     }
 }
